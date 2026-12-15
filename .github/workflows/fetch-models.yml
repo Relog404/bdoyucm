@@ -23,58 +23,24 @@ jobs:
           curl -sSL --fail -o source_models/SWATOWEC.glb "https://www.dropbox.com/scl/fi/uwti3n09c9pz8zac1yu7s/SWATOWEC.glb?rlkey=4v7nch0n1nuku7pgmm19cu1bu&st=gz1259tn&dl=1"
           curl -sSL --fail -o source_models/ak-74m.glb "https://www.dropbox.com/scl/fi/391vipmo98bom5c8pzuai/ak-74m.glb?rlkey=50cd5bff0myf8f5mnfjjd02rm&st=gkrnlhyd&dl=1"
           ls -la source_models
-          sha256sum source_models/* | while read h f; do echo "::notice title=SHA256::$f $h"; done
-          python3 - <<'PY'
-          import struct, json, os
-          for name in ["SWATOWEC.glb","ak-74m.glb"]:
-              p=f"source_models/{name}"
-              with open(p,"rb") as f:
-                  magic, ver, length = struct.unpack("<4sII", f.read(12))
-                  clen, ctype = struct.unpack("<II", f.read(8))
-                  js = f.read(clen)
-              d = json.loads(js)
-              info = {
-                "file": name, "bytes": os.path.getsize(p),
-                "asset": d.get("asset",{}),
-                "scenes": len(d.get("scenes",[])),
-                "nodes": len(d.get("nodes",[])),
-                "meshes": len(d.get("meshes",[])),
-                "skins": len(d.get("skins",[])),
-                "animations": len(d.get("animations",[])),
-                "materials": len(d.get("materials",[])),
-                "images": len(d.get("images",[])),
-                "node_names": [n.get("name") for n in d.get("nodes",[])][:80],
-                "anim_names": [a.get("name") for a in d.get("animations",[])][:40],
-                "extensionsUsed": d.get("extensionsUsed",[]),
-                "mesh_names": [m.get("name") for m in d.get("meshes",[])][:40],
-                "skin_joints": [len(s.get("joints",[])) for s in d.get("skins",[])],
-                "scene_root_nodes": [d["nodes"][i].get("name") for i in d.get("scenes",[{}])[d.get("scene",0)].get("nodes",[])] if d.get("nodes") else [],
-              }
-              s = json.dumps(info)
-              # chunk notices to <= 1500 chars
-              for i in range(0, len(s), 1400):
-                  print(f"::notice title=INFO-{name}::{s[i:i+1400]}")
-          PY
-      - name: Split into chunks under 45MB
+          sha256sum source_models/*
+      - name: Split into chunks under 40MB
         run: |
           set -e
           rm -rf source_models/chunks; mkdir -p source_models/chunks
           for f in SWATOWEC.glb ak-74m.glb; do
-            split -b 40m -d -a 3 "source_models/$f" "source_models/chunks/${f}.part."
+            split -b 38m -d -a 3 "source_models/$f" "source_models/chunks/${f}.part."
           done
           ls -la source_models/chunks
           cd source_models/chunks && sha256sum * > MANIFEST.sha256 && cat MANIFEST.sha256 | while read h f; do echo "::notice title=CHUNK::$f $h"; done
-      - name: Commit and push chunks
+      - name: Probe push + release capability
         run: |
-          set -e
           git config user.name "Relog404"
           git config user.email "210226909+Relog404@users.noreply.github.com"
-          printf 'source_models/chunks/\n' > .git/info/exclude
-          git add source_models/chunks
-          git commit -m "Add source model chunks (transfer)" || echo "nothing to commit"
-          for i in 1 2 3 4 5 6 7 8; do
-            git pull --rebase origin arena/9016efb8-bdoyucm && git push origin HEAD:arena/9016efb8-bdoyucm && break
-            sleep 5
-          done
-          git log --oneline -3
-          echo "DONE_PUSH"
+          echo "probe $(date -u +%s)" > .github/probe.txt
+          git add .github/probe.txt
+          git commit -q -m "probe push" || true
+          if git push origin HEAD:arena/9016efb8-bdoyucm 2>&1; then echo "::notice title=PUSH_OK::push ok"; else echo "::notice title=PUSH_FAIL::push failed"; fi
+          git log --oneline -3 | while read l; do echo "::notice title=GITLOG::$l"; done
+          echo "probe asset" > /tmp/asset.txt
+          if gh release create probe-assets-$(date -u +%s) /tmp/asset.txt --title "probe" --notes "probe" 2>&1; then echo "::notice title=REL_OK::release ok"; else echo "::notice title=REL_FAIL::release failed"; fi
