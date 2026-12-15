@@ -1,0 +1,11 @@
+# Blender / python caches
+__pycache__/
+*.pyc
+
+# Blender backup files and huge intermediates
+*.blend1
+work/rigged_base.blend
+work/rigged.blend
+work/animated.blend
+
+# keep the small recompressed inputs and the final release only

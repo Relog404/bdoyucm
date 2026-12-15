@@ -1,0 +1,640 @@
+{
+ "fps": 30,
+ "format": "glTF 2.0 binary (.glb)",
+ "model": "SWAT operator + AK-74M",
+ "clips": [
+  {
+   "name": "ads_in",
+   "duration": 0.367,
+   "loop": false,
+   "desc": "Raise the rifle from low-ready to aim down sights (with a short stance step).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "ads_out",
+   "duration": 0.333,
+   "loop": false,
+   "desc": "Lower the rifle from ADS back to low-ready (stance opens up again).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "fire_ads_auto",
+   "duration": 1.5,
+   "loop": false,
+   "desc": "Full-auto burst from ADS (10 rounds, AK ~600 rpm).",
+   "events": [
+    [
+     0.06,
+     "shot"
+    ],
+    [
+     0.16,
+     "shot"
+    ],
+    [
+     0.26,
+     "shot"
+    ],
+    [
+     0.36000000000000004,
+     "shot"
+    ],
+    [
+     0.46,
+     "shot"
+    ],
+    [
+     0.56,
+     "shot"
+    ],
+    [
+     0.6600000000000001,
+     "shot"
+    ],
+    [
+     0.76,
+     "shot"
+    ],
+    [
+     0.8600000000000001,
+     "shot"
+    ],
+    [
+     0.96,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_ads_burst",
+   "duration": 0.967,
+   "loop": false,
+   "desc": "Three-round aimed burst from ADS.",
+   "events": [
+    [
+     0.08,
+     "shot"
+    ],
+    [
+     0.18,
+     "shot"
+    ],
+    [
+     0.28,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_ads_single",
+   "duration": 0.567,
+   "loop": false,
+   "desc": "Single aimed shot from ADS: trigger pull, recoil, recovery.",
+   "events": [
+    [
+     0.1,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_crouch_ads_burst",
+   "duration": 1.033,
+   "loop": false,
+   "desc": "Three-round aimed burst while crouched.",
+   "events": [
+    [
+     0.08,
+     "shot"
+    ],
+    [
+     0.18,
+     "shot"
+    ],
+    [
+     0.28,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_crouch_ads_single",
+   "duration": 0.633,
+   "loop": false,
+   "desc": "Single aimed shot from a crouched ADS stance.",
+   "events": [
+    [
+     0.1,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_crouch_hip_auto",
+   "duration": 1.367,
+   "loop": false,
+   "desc": "Crouched hip-fire burst (11 rounds).",
+   "events": [
+    [
+     0.05,
+     "shot"
+    ],
+    [
+     0.15000000000000002,
+     "shot"
+    ],
+    [
+     0.25,
+     "shot"
+    ],
+    [
+     0.35000000000000003,
+     "shot"
+    ],
+    [
+     0.45,
+     "shot"
+    ],
+    [
+     0.55,
+     "shot"
+    ],
+    [
+     0.6500000000000001,
+     "shot"
+    ],
+    [
+     0.7500000000000001,
+     "shot"
+    ],
+    [
+     0.8500000000000001,
+     "shot"
+    ],
+    [
+     0.9500000000000001,
+     "shot"
+    ],
+    [
+     1.05,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_hip_auto",
+   "duration": 1.367,
+   "loop": false,
+   "desc": "Hip-fire full-auto burst (11 rounds).",
+   "events": [
+    [
+     0.05,
+     "shot"
+    ],
+    [
+     0.15000000000000002,
+     "shot"
+    ],
+    [
+     0.25,
+     "shot"
+    ],
+    [
+     0.35000000000000003,
+     "shot"
+    ],
+    [
+     0.45,
+     "shot"
+    ],
+    [
+     0.55,
+     "shot"
+    ],
+    [
+     0.6500000000000001,
+     "shot"
+    ],
+    [
+     0.7500000000000001,
+     "shot"
+    ],
+    [
+     0.8500000000000001,
+     "shot"
+    ],
+    [
+     0.9500000000000001,
+     "shot"
+    ],
+    [
+     1.05,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "fire_hip_single",
+   "duration": 0.5,
+   "loop": false,
+   "desc": "Single shot from the hip (instinctive, close quarters).",
+   "events": [
+    [
+     0.08,
+     "shot"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "idle_ads",
+   "duration": 4.033,
+   "loop": true,
+   "desc": "Aiming down sights, standing; controlled breathing.",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "idle_ads_crouch",
+   "duration": 4.033,
+   "loop": true,
+   "desc": "Crouched ADS hold.",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "idle_crouch",
+   "duration": 4.033,
+   "loop": true,
+   "desc": "Crouched tactical idle with rifle low-ready.",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "idle_lowready",
+   "duration": 4.033,
+   "loop": true,
+   "desc": "Standing, rifle held low-ready; breathing sway.",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "inspect",
+   "duration": 3.033,
+   "loop": false,
+   "desc": "Weapon inspect: roll the AK to look over the receiver, bolt carrier and selector.",
+   "events": [
+    [
+     0.36,
+     "inspect_start"
+    ],
+    [
+     1.08,
+     "inspect_roll_right"
+    ],
+    [
+     2.62,
+     "inspect_end"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "mag_check",
+   "duration": 2.033,
+   "loop": false,
+   "desc": "Magazine check: raise the rifle, double-tap the magazine bottom, return to low-ready.",
+   "events": [
+    [
+     0.25,
+     "mag_check_start"
+    ],
+    [
+     0.84,
+     "mag_tap"
+    ],
+    [
+     1.02,
+     "mag_tap"
+    ],
+    [
+     1.74,
+     "mag_check_end"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_calm_empty",
+   "duration": 3.467,
+   "loop": false,
+   "desc": "Calm empty reload: stow old mag, insert fresh mag, rack the bolt.",
+   "events": [
+    [
+     0.58,
+     "mag_release"
+    ],
+    [
+     0.8,
+     "mag_out"
+    ],
+    [
+     1.12,
+     "mag_stow"
+    ],
+    [
+     1.24,
+     "mag_grab"
+    ],
+    [
+     2.02,
+     "mag_seat"
+    ],
+    [
+     2.36,
+     "bolt_pull"
+    ],
+    [
+     2.6,
+     "bolt_release"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_calm_speed",
+   "duration": 2.767,
+   "loop": false,
+   "desc": "Calm speed reload: drop the old mag, fresh mag from pouch, rack the bolt.",
+   "events": [
+    [
+     0.44,
+     "mag_release"
+    ],
+    [
+     0.52,
+     "mag_out"
+    ],
+    [
+     0.56,
+     "mag_drop"
+    ],
+    [
+     0.72,
+     "mag_grab"
+    ],
+    [
+     1.36,
+     "mag_seat"
+    ],
+    [
+     1.66,
+     "bolt_pull"
+    ],
+    [
+     1.9,
+     "bolt_release"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_calm_tactical",
+   "duration": 3.033,
+   "loop": false,
+   "desc": "Calm tactical reload: stow the old mag in the pouch, fresh mag in, no bolt rack (round chambered).",
+   "events": [
+    [
+     0.58,
+     "mag_release"
+    ],
+    [
+     0.8,
+     "mag_out"
+    ],
+    [
+     1.12,
+     "mag_stow"
+    ],
+    [
+     1.24,
+     "mag_grab"
+    ],
+    [
+     2.04,
+     "mag_seat"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_crouch_empty",
+   "duration": 3.633,
+   "loop": false,
+   "desc": "Crouched empty reload with bolt rack.",
+   "events": [
+    [
+     0.62,
+     "mag_release"
+    ],
+    [
+     0.86,
+     "mag_out"
+    ],
+    [
+     1.2,
+     "mag_stow"
+    ],
+    [
+     1.32,
+     "mag_grab"
+    ],
+    [
+     2.16,
+     "mag_seat"
+    ],
+    [
+     2.5,
+     "bolt_pull"
+    ],
+    [
+     2.74,
+     "bolt_release"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_stressed_empty",
+   "duration": 4.5,
+   "loop": false,
+   "desc": "Stressed empty reload: insert fumble, bolt handle slip, re-grip and rack.",
+   "events": [
+    [
+     0.72,
+     "mag_release"
+    ],
+    [
+     0.98,
+     "mag_out"
+    ],
+    [
+     1.4,
+     "mag_stow"
+    ],
+    [
+     1.62,
+     "mag_grab"
+    ],
+    [
+     2.505,
+     "ins_fumble"
+    ],
+    [
+     2.76,
+     "mag_seat"
+    ],
+    [
+     3.12,
+     "bolt_pull"
+    ],
+    [
+     3.56,
+     "bolt_release"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_stressed_speed",
+   "duration": 3.267,
+   "loop": false,
+   "desc": "Stressed speed reload: drops the mag, fumbles the insert, racks the bolt.",
+   "events": [
+    [
+     0.48,
+     "mag_release"
+    ],
+    [
+     0.56,
+     "mag_out"
+    ],
+    [
+     0.6,
+     "mag_drop"
+    ],
+    [
+     0.84,
+     "mag_grab"
+    ],
+    [
+     1.6,
+     "ins_fumble"
+    ],
+    [
+     1.9,
+     "mag_seat"
+    ],
+    [
+     2.2,
+     "bolt_pull"
+    ],
+    [
+     2.44,
+     "bolt_release"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "reload_stressed_tactical",
+   "duration": 3.967,
+   "loop": false,
+   "desc": "Stressed tactical reload: shaky, glance up, fumbles the magazine on the mag well once.",
+   "events": [
+    [
+     0.72,
+     "mag_release"
+    ],
+    [
+     0.98,
+     "mag_out"
+    ],
+    [
+     1.4,
+     "mag_stow"
+    ],
+    [
+     1.62,
+     "mag_grab"
+    ],
+    [
+     2.505,
+     "ins_fumble"
+    ],
+    [
+     2.76,
+     "mag_seat"
+    ]
+   ],
+   "channels": 186
+  },
+  {
+   "name": "run_lowready",
+   "duration": 0.7,
+   "loop": true,
+   "desc": "Run cycle holding the rifle in low-ready (in place).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "sprint",
+   "duration": 0.6,
+   "loop": true,
+   "desc": "Full sprint: rifle up at high-ready, left arm pumping.",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "walk_ads",
+   "duration": 1.133,
+   "loop": true,
+   "desc": "ADS walk / strafe cycle (in place).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "walk_ads_crouch",
+   "duration": 1.333,
+   "loop": true,
+   "desc": "Crouch-walk while aiming down sights (in place).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "walk_crouch",
+   "duration": 1.333,
+   "loop": true,
+   "desc": "Tactical crouch-walk holding the rifle low-ready (in place).",
+   "events": [],
+   "channels": 186
+  },
+  {
+   "name": "walk_lowready",
+   "duration": 1.133,
+   "loop": true,
+   "desc": "Low-ready walk cycle (in place).",
+   "events": [],
+   "channels": 186
+  }
+ ]
+}

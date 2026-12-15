@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWAT × AK-74M — Animation Pack Preview</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0f12; color: #e6e9ee;
+               font: 13px/1.4 system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  #app { display: flex; height: 100%; }
+  #side { width: 292px; min-width: 292px; height: 100%; display: flex; flex-direction: column;
+          background: #14181d; border-right: 1px solid #232a32; }
+  #side header { padding: 12px 14px 10px; border-bottom: 1px solid #232a32; }
+  #side h1 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: .2px; }
+  #side .sub { margin-top: 3px; color: #8b97a6; font-size: 11.5px; }
+  #list { flex: 1; overflow-y: auto; padding: 6px 6px 10px; }
+  .grp { margin: 9px 6px 4px; color: #7f8b9a; font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; }
+  .item { display: flex; justify-content: space-between; gap: 8px; padding: 6px 9px; border-radius: 6px;
+          cursor: pointer; color: #d3d9e1; }
+  .item:hover { background: #1d242c; }
+  .item.sel { background: #2a4f7a; color: #fff; }
+  .item .d { color: #8b97a6; font-variant-numeric: tabular-nums; }
+  .item.sel .d { color: #cfe0f5; }
+  #side footer { padding: 9px 12px; border-top: 1px solid #232a32; color: #8b97a6; font-size: 11px; }
+  #view { position: relative; flex: 1; min-width: 0; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #bar { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px;
+         background: rgba(18, 22, 27, .86); border: 1px solid #2a333d; border-radius: 10px; padding: 8px 12px;
+         backdrop-filter: blur(6px); }
+  #bar button { background: #222c37; color: #dfe6ee; border: 1px solid #33404d; border-radius: 7px; padding: 5px 11px;
+                cursor: pointer; font: inherit; }
+  #bar button:hover { background: #2c3948; }
+  #bar button.on { background: #2a4f7a; border-color: #3d6ea8; color: #fff; }
+  #bar input[type=range] { flex: 1; accent-color: #4f8fd0; }
+  #name { position: absolute; left: 16px; top: 14px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 4px #000; }
+  #desc { position: absolute; left: 16px; top: 38px; max-width: 560px; color: #a9b5c3; font-size: 12px; text-shadow: 0 1px 4px #000; }
+  #time { color: #a9b5c3; font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+  .camrow { display: flex; gap: 6px; margin-left: 4px; }
+  #hint { position: absolute; right: 16px; top: 14px; color: #7f8b9a; font-size: 11px; text-shadow: 0 1px 4px #000; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9fb0c2;
+             font-size: 13px; background: #0d0f12; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>SWAT × AK-74M — Animation Pack</h1>
+      <div class="sub">FPS / bodycam style · 30 fps · in-place</div>
+    </header>
+    <div id="list"></div>
+    <footer>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input id="loopchk" type="checkbox" checked> зацикливать
+      </label>
+      <div style="margin-top:5px">ЛКМ — вращать · колесо — зум · ПКМ — сдвиг</div>
+    </footer>
+  </aside>
+  <main id="view">
+    <div id="loading">Загрузка GLB…</div>
+    <div id="name"></div>
+    <div id="desc"></div>
+    <div id="hint">three.js r160</div>
+    <div id="bar">
+      <button id="play">⏸</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0">
+      <span id="time">0.00 / 0.00</span>
+      <div class="camrow">
+        <button id="camTP" class="on">3-е лицо</button>
+        <button id="camFPV">FPV</button>
+        <button id="camSide">Сбоку</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { OrbitControls } from './vendor/controls/OrbitControls.js';
+import { RoomEnvironment } from './vendor/environments/RoomEnvironment.js';
+
+const $ = (id) => document.getElementById(id);
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(view.clientWidth, view.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+view.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x10141a);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const hemi = new THREE.HemisphereLight(0xbfd4ea, 0x2a2f36, 0.9); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 3); scene.add(key);
+const fill = new THREE.DirectionalLight(0x9db8d6, 0.8); fill.position.set(-3, 2, -2); scene.add(fill);
+
+const camera = new THREE.PerspectiveCamera(45, view.clientWidth / view.clientHeight, 0.03, 60);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.target.set(0, 1.12, 0);
+
+const grid = new THREE.GridHelper(6, 24, 0x2b3642, 0x1b222a); grid.position.y = 0; scene.add(grid);
+
+let mixer = null, actions = {}, current = null, currentName = '', model = null, clipList = [];
+let fpvCam = null, adsCam = null, playing = true, loopClip = true, camMode = 'tp';
+let clipDur = 0;
+
+// ---------- camera presets ----------
+const setCam = (mode) => {
+  camMode = mode;
+  for (const [id, m] of [['camTP','tp'],['camFPV','fpv'],['camSide','side']]) $(id).classList.toggle('on', m === mode);
+  if (mode === 'tp') {
+    camera.fov = 42; controls.enabled = true;
+    camera.position.set(1.75, 1.55, 2.35); controls.target.set(0, 1.05, 0); controls.update();
+  } else if (mode === 'side') {
+    camera.fov = 38; controls.enabled = true;
+    camera.position.set(3.4, 1.2, 0.35); controls.target.set(0, 1.05, 0); controls.update();
+  } else {
+    camera.fov = 68; controls.enabled = false;
+    camera.position.set(0, 1.30, 0.95);
+  }
+  camera.updateProjectionMatrix();
+};
+$('camTP').onclick = () => setCam('tp');
+$('camFPV').onclick = () => setCam('fpv');
+$('camSide').onclick = () => setCam('side');
+
+// ---------- load ----------
+const loader = new GLTFLoader();
+loader.load('../swat_ak74m_animation_pack.glb', (gltf) => {
+  model = gltf.scene;
+  scene.add(model);
+  model.traverse((o) => {
+    if (o.isMesh) { o.frustumCulled = false; if (o.material) o.material.side = THREE.FrontSide; }
+    if (o.isBone && (o.name === 'Camera_FPV' || o.name === 'Camera_ADS')) {
+      if (o.name === 'Camera_FPV') fpvCam = o; else adsCam = o;
+    }
+  });
+  // cameras: attach a perspective camera to the FPV bone (bodycam) for the FPV mode
+  mixer = new THREE.AnimationMixer(model);
+  clipList = gltf.animations.slice().sort((a, b) => a.name.localeCompare(b.name));
+  for (const c of clipList) {
+    const a = mixer.clipAction(c);
+    a.clampWhenFinished = true;
+    actions[c.name] = a;
+  }
+  mixer.addEventListener('finished', (e) => {
+    playing = false; $('play').textContent = '▶';
+  });
+  buildList();
+  $('loading').style.display = 'none';
+  setCam('tp');
+  select(clipList[0].name);
+  animate();
+}, undefined, (e) => {
+  $('loading').textContent = 'Ошибка загрузки GLB: ' + (e.message || e);
+});
+
+// ---------- clip groups in UI ----------
+const GROUPS = [
+  ['Стойки и ожидание', ['idle_lowready', 'idle_ads', 'idle_crouch', 'idle_ads_crouch', 'ads_in', 'ads_out']],
+  ['Передвижение', ['walk_lowready', 'walk_ads', 'run_lowready', 'sprint', 'walk_crouch', 'walk_ads_crouch']],
+  ['Стрельба', ['fire_ads_single', 'fire_ads_burst', 'fire_ads_auto', 'fire_crouch_ads_single',
+                'fire_crouch_ads_burst', 'fire_hip_single', 'fire_hip_auto', 'fire_crouch_hip_auto']],
+  ['Перезарядка', ['reload_calm_tactical', 'reload_calm_empty', 'reload_calm_speed', 'reload_stressed_tactical',
+                   'reload_stressed_empty', 'reload_stressed_speed', 'reload_crouch_empty']],
+  ['Осмотр', ['inspect', 'mag_check']],
+];
+const DESC = {
+  idle_lowready: 'Стойка с оружием в низкой готовности, дыхание.',
+  idle_ads: 'Прицеливание через целик, контролируемое дыхание.',
+  idle_crouch: 'Присед, оружие в низкой готовности.',
+  idle_ads_crouch: 'Присед, прицеливание.',
+  ads_in: 'Вскидка: из низкой готовности в прицел, с переставлением ног.',
+  ads_out: 'Опускание из прицела в низкую готовность.',
+  walk_lowready: 'Ходьба с оружием в низкой готовности (цикл на месте).',
+  walk_ads: 'Ходьба/стрейф в прицеле (цикл на месте).',
+  run_lowready: 'Бег с оружием в низкой готовности.',
+  sprint: 'Спринт: оружие у груди, левая рука работает.',
+  walk_crouch: 'Тактическая ходьба в приседе.',
+  walk_ads_crouch: 'Ходьба в приседе с прицеливанием.',
+  fire_ads_single: 'Одиночный выстрел в прицеле, отдача и возврат.',
+  fire_ads_burst: 'Очередь из 3 выстрелов в прицеле.',
+  fire_ads_auto: 'Автоматическая очередь в прицеле (10 патронов).',
+  fire_crouch_ads_single: 'Одиночный в прицеле из приседа.',
+  fire_crouch_ads_burst: 'Очередь из 3 в прицеле из приседа.',
+  fire_hip_single: 'Одиночный от бедра.',
+  fire_hip_auto: 'Очередь от бедра.',
+  fire_crouch_hip_auto: 'Очередь от бедра в приседе.',
+  reload_calm_tactical: 'Спокойная тактическая: старый магазин в подсумок, новый вставляет, без передёргивания затвора.',
+  reload_calm_empty: 'Спокойная пустая: магазин в подсумок, новый, передёргивание затвора.',
+  reload_calm_speed: 'Спокойная быстрая: сброс магазина, новый из подсумка, затвор.',
+  reload_stressed_tactical: 'Стрессовая тактическая: тряска, взгляд вверх, промах мимо окна магазина.',
+  reload_stressed_empty: 'Стрессовая пустая: промах при вставке, срыв руки с рукоятки затвора.',
+  reload_stressed_speed: 'Стрессовая быстрая: сброс, промах вставки, затвор.',
+  reload_crouch_empty: 'Перезарядка в приседе с передёргиванием затвора.',
+  inspect: 'Осмотр: вращение оружия, проверка ствольной коробки и затвора.',
+  mag_check: 'Проверка магазина: двойное простукивание донца.',
+};
+
+function buildList() {
+  const list = $('list'); list.innerHTML = '';
+  const have = new Set(clipList.map(c => c.name));
+  const placed = new Set();
+  for (const [title, names] of GROUPS) {
+    const g = document.createElement('div'); g.className = 'grp'; g.textContent = title; list.appendChild(g);
+    for (const n of names) {
+      if (!have.has(n)) continue;
+      placed.add(n);
+      list.appendChild(itemEl(n));
+    }
+  }
+  const rest = clipList.filter(c => !placed.has(c.name));
+  if (rest.length) {
+    const g = document.createElement('div'); g.className = 'grp'; g.textContent = 'Прочее'; list.appendChild(g);
+    for (const c of rest) list.appendChild(itemEl(c.name));
+  }
+}
+function itemEl(n) {
+  const c = clipList.find(x => x.name === n);
+  const el = document.createElement('div'); el.className = 'item'; el.dataset.name = n;
+  el.innerHTML = `<span>${n}</span><span class="d">${c ? c.duration.toFixed(2) + 's' : ''}</span>`;
+  el.onclick = () => select(n);
+  return el;
+}
+
+function select(name) {
+  const c = clipList.find(x => x.name === name); if (!c) return;
+  if (current) current.stop();
+  current = actions[name];
+  current.reset();
+  current.setLoop(loopClip ? THREE.LoopRepeat : THREE.LoopOnce, Infinity);
+  current.play();
+  currentName = name; clipDur = c.duration;
+  $('name').textContent = name;
+  $('desc').textContent = DESC[name] || '';
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('sel', e.dataset.name === name));
+  $('play').textContent = '⏸'; playing = true;
+}
+
+$('loopchk').onchange = (e) => {
+  loopClip = e.target.checked;
+  if (current) { current.setLoop(loopClip ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); }
+};
+$('play').onclick = () => {
+  if (!current) return;
+  playing = !playing;
+  if (playing && current.time >= clipDur - 1e-3) { current.reset(); current.play(); }
+  current.paused = !playing;
+  $('play').textContent = playing ? '⏸' : '▶';
+};
+if (mixer) { /* finished handler attached in loader callback */ }
+$('scrub').oninput = (e) => {
+  if (!current) return;
+  const t = (e.target.value / 1000) * clipDur;
+  current.paused = true; playing = false; $('play').textContent = '▶';
+  current.time = t;
+  mixer.update(0);
+};
+
+addEventListener('resize', () => {
+  camera.aspect = view.clientWidth / view.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(view.clientWidth, view.clientHeight);
+});
+
+// ---------- FPV camera driven by the Camera_FPV bone ----------
+const fpvHelper = new THREE.Object3D();
+function fpvPose() {
+  // bodycam sits on the chest bone; look along the bone's -Z (three looks down -Z)
+  if (!fpvCam) return;
+  fpvCam.updateWorldMatrix(true, false);
+  const p = new THREE.Vector3(); const q = new THREE.Quaternion(); const s = new THREE.Vector3();
+  fpvCam.matrixWorld.decompose(p, q, s);
+  // GLTF node +Y of the camera bone points... use the bone's local axes: look toward -Y of the bone
+  const dir = new THREE.Vector3(0, 1, 0).applyQuaternion(q).normalize();  // bone +Y = forward (Blender -Y)
+  camera.position.copy(p).addScaledVector(dir, 0.075);                   // nudge out of the vest
+  camera.up.set(0, 1, 0);
+  camera.lookAt(camera.position.clone().addScaledVector(dir, 2.0));
+}
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (mixer) mixer.update(dt);
+  if (camMode === 'fpv') {
+    fpvPose();
+  } else {
+    controls.update();
+  }
+  if (current) {
+    let t = current.time;
+    if (t > clipDur) t = t % clipDur;
+    $('scrub').value = Math.round((t / clipDur) * 1000);
+    $('time').textContent = `${t.toFixed(2)} / ${clipDur.toFixed(2)}`;
+  }
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
