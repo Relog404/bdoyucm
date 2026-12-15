@@ -65,7 +65,7 @@
     <div id="loading">Загрузка GLB…</div>
     <div id="name"></div>
     <div id="desc"></div>
-    <div id="hint">three.js r160</div>
+    <div id="hint">three.js r160 · Space — пауза · ↑↓ — клипы</div>
     <div id="bar">
       <button id="play">⏸</button>
       <input id="scrub" type="range" min="0" max="1000" value="0">
@@ -279,7 +279,7 @@ const fpvHelper = new THREE.Object3D();
 function fpvPose() {
   // bodycam sits on the chest bone; look along the bone's -Z (three looks down -Z)
   if (!fpvCam) return;
-  fpvCam.updateWorldMatrix(true, false);
+  if (model) model.updateMatrixWorld(true);
   const p = new THREE.Vector3(); const q = new THREE.Quaternion(); const s = new THREE.Vector3();
   fpvCam.matrixWorld.decompose(p, q, s);
   // GLTF node +Y of the camera bone points... use the bone's local axes: look toward -Y of the bone
@@ -288,6 +288,17 @@ function fpvPose() {
   camera.up.set(0, 1, 0);
   camera.lookAt(camera.position.clone().addScaledVector(dir, 2.0));
 }
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); $('play').click(); return; }
+  if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    const names = clipList.map(c => c.name);
+    const i = names.indexOf(currentName);
+    const j = (i + (e.code === 'ArrowDown' ? 1 : names.length - 1)) % names.length;
+    select(names[j]);
+  }
+});
 
 const clock = new THREE.Clock();
 function animate() {
