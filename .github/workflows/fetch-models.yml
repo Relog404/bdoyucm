@@ -24,23 +24,24 @@ jobs:
           curl -sSL --fail -o source_models/ak-74m.glb "https://www.dropbox.com/scl/fi/391vipmo98bom5c8pzuai/ak-74m.glb?rlkey=50cd5bff0myf8f5mnfjjd02rm&st=gkrnlhyd&dl=1"
           ls -la source_models
           sha256sum source_models/*
-      - name: Split into chunks under 40MB
+      - name: Split into chunks under 38MB
         run: |
           set -e
-          rm -rf source_models/chunks; mkdir -p source_models/chunks
+          rm -rf transfer; mkdir -p transfer
           for f in SWATOWEC.glb ak-74m.glb; do
-            split -b 38m -d -a 3 "source_models/$f" "source_models/chunks/${f}.part."
+            split -b 38m -d -a 3 "source_models/$f" "transfer/${f}.part."
           done
-          ls -la source_models/chunks
-          cd source_models/chunks && sha256sum * > MANIFEST.sha256 && cat MANIFEST.sha256 | while read h f; do echo "::notice title=CHUNK::$f $h"; done
-      - name: Probe push + release capability
+          ls -la transfer
+          (cd transfer && sha256sum * > MANIFEST.sha256 && cat MANIFEST.sha256 | while read h f; do echo "::notice title=CHUNK::$f $h"; done)
+      - name: Commit and push chunks
         run: |
           git config user.name "Relog404"
           git config user.email "210226909+Relog404@users.noreply.github.com"
-          echo "probe $(date -u +%s)" > .github/probe.txt
-          git add .github/probe.txt
-          git commit -q -m "probe push" || true
-          if git push origin HEAD:arena/9016efb8-bdoyucm 2>&1; then echo "::notice title=PUSH_OK::push ok"; else echo "::notice title=PUSH_FAIL::push failed"; fi
+          git add transfer
+          git commit -q -m "Add model transfer chunks" || echo "nothing to commit"
+          for i in 1 2 3 4 5 6; do
+            git pull --rebase -X theirs origin arena/9016efb8-bdoyucm >/dev/null 2>&1 || true
+            if git push origin HEAD:arena/9016efb8-bdoyucm >/dev/null 2>&1; then echo "::notice title=PUSH_OK::pushed on attempt $i"; break; fi
+            sleep 8
+          done
           git log --oneline -3 | while read l; do echo "::notice title=GITLOG::$l"; done
-          echo "probe asset" > /tmp/asset.txt
-          if gh release create probe-assets-$(date -u +%s) /tmp/asset.txt --title "probe" --notes "probe" 2>&1; then echo "::notice title=REL_OK::release ok"; else echo "::notice title=REL_FAIL::release failed"; fi
