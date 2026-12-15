@@ -18,26 +18,63 @@ jobs:
           fetch-depth: 0
       - name: Download source models from Dropbox
         run: |
-          set -x
+          set -e
           mkdir -p source_models
-          curl -sSL --fail -o source_models/SWATOWEC.glb "https://www.dropbox.com/scl/fi/uwti3n09c9pz8zac1yu7s/SWATOWEC.glb?rlkey=4v7nch0n1nuku7pgmm19cu1bu&st=gz1259tn&dl=1" || echo "SWAT download failed"
-          curl -sSL --fail -o source_models/ak-74m.glb "https://www.dropbox.com/scl/fi/391vipmo98bom5c8pzuai/ak-74m.glb?rlkey=50cd5bff0myf8f5mnfjjd02rm&st=gkrnlhyd&dl=1" || echo "AK download failed"
+          curl -sSL --fail -o source_models/SWATOWEC.glb "https://www.dropbox.com/scl/fi/uwti3n09c9pz8zac1yu7s/SWATOWEC.glb?rlkey=4v7nch0n1nuku7pgmm19cu1bu&st=gz1259tn&dl=1"
+          curl -sSL --fail -o source_models/ak-74m.glb "https://www.dropbox.com/scl/fi/391vipmo98bom5c8pzuai/ak-74m.glb?rlkey=50cd5bff0myf8f5mnfjjd02rm&st=gkrnlhyd&dl=1"
           ls -la source_models
-          sha256sum source_models/* || true
-          file source_models/* || true
-          head -c 64 source_models/SWATOWEC.glb | xxd | head -4
-          head -c 64 source_models/ak-74m.glb | xxd | head -4
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-models
-          path: source_models/
-      - name: Commit and push back
+          sha256sum source_models/* | while read h f; do echo "::notice title=SHA256::$f $h"; done
+          python3 - <<'PY'
+          import struct, json, os
+          for name in ["SWATOWEC.glb","ak-74m.glb"]:
+              p=f"source_models/{name}"
+              with open(p,"rb") as f:
+                  magic, ver, length = struct.unpack("<4sII", f.read(12))
+                  clen, ctype = struct.unpack("<II", f.read(8))
+                  js = f.read(clen)
+              d = json.loads(js)
+              info = {
+                "file": name, "bytes": os.path.getsize(p),
+                "asset": d.get("asset",{}),
+                "scenes": len(d.get("scenes",[])),
+                "nodes": len(d.get("nodes",[])),
+                "meshes": len(d.get("meshes",[])),
+                "skins": len(d.get("skins",[])),
+                "animations": len(d.get("animations",[])),
+                "materials": len(d.get("materials",[])),
+                "images": len(d.get("images",[])),
+                "node_names": [n.get("name") for n in d.get("nodes",[])][:80],
+                "anim_names": [a.get("name") for a in d.get("animations",[])][:40],
+                "extensionsUsed": d.get("extensionsUsed",[]),
+                "mesh_names": [m.get("name") for m in d.get("meshes",[])][:40],
+                "skin_joints": [len(s.get("joints",[])) for s in d.get("skins",[])],
+                "scene_root_nodes": [d["nodes"][i].get("name") for i in d.get("scenes",[{}])[d.get("scene",0)].get("nodes",[])] if d.get("nodes") else [],
+              }
+              s = json.dumps(info)
+              # chunk notices to <= 1500 chars
+              for i in range(0, len(s), 1400):
+                  print(f"::notice title=INFO-{name}::{s[i:i+1400]}")
+          PY
+      - name: Split into chunks under 45MB
         run: |
+          set -e
+          rm -rf source_models/chunks; mkdir -p source_models/chunks
+          for f in SWATOWEC.glb ak-74m.glb; do
+            split -b 40m -d -a 3 "source_models/$f" "source_models/chunks/${f}.part."
+          done
+          ls -la source_models/chunks
+          cd source_models/chunks && sha256sum * > MANIFEST.sha256 && cat MANIFEST.sha256 | while read h f; do echo "::notice title=CHUNK::$f $h"; done
+      - name: Commit and push chunks
+        run: |
+          set -e
           git config user.name "Relog404"
           git config user.email "210226909+Relog404@users.noreply.github.com"
-          git add source_models
-          git commit -m "Add source GLB models (SWATOWEC, ak-74m)" || echo "nothing to commit"
-          git status
+          printf 'source_models/chunks/\n' > .git/info/exclude
+          git add source_models/chunks
+          git commit -m "Add source model chunks (transfer)" || echo "nothing to commit"
+          for i in 1 2 3 4 5 6 7 8; do
+            git pull --rebase origin arena/9016efb8-bdoyucm && git push origin HEAD:arena/9016efb8-bdoyucm && break
+            sleep 5
+          done
           git log --oneline -3
-          git push origin HEAD:arena/9016efb8-bdoyucm 2>&1 || echo "PUSH FAILED rc=$?"
-          echo done
+          echo "DONE_PUSH"
