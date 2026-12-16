@@ -138,8 +138,8 @@ def fire_crouch_ads_burst(P, t):
 # ---------------------------------------------------------------------------------------
 # Hip / instinctive firing (bodycam-style close quarters)
 # ---------------------------------------------------------------------------------------
-HIP_POS = V((0.020, -0.225, 1.165))
-HIP_ANG = (16.0, -4.0, 30.0)
+HIP_POS = V((-0.060, -0.400, 1.360))
+HIP_ANG = (30.0, -20.0, 20.0)
 
 
 def _hip_fire_pose(P, t, shots, dur, crouch=False, amp=1.0, climb_rate=0.5, back_kick=0.014, pitch_kick=2.6):
