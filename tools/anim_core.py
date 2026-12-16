@@ -164,12 +164,15 @@ def bake_action(arm, name, pose_fn, duration, loop=True, step=1, scales=None):
     pose_fn(t) must leave the scene in the desired pose; it is called with t in seconds.
     Returns the created Action.
     """
-    n_frames = int(round(duration * FPS)) + 1
-    frames = [float(i * step + 1) for i in range(0, n_frames, step)] if step > 1 else [float(i + 1) for i in range(n_frames)]
-    times = [(f - 1) / FPS for f in frames]
-    if not loop:
-        # drop the duplicated closing frame for one-shot clips
-        pass
+    if duration <= 0 or step < 1 or not isinstance(step, int):
+        raise ValueError("duration must be positive and step a positive integer")
+    # glTF frames live on the 30 fps grid, but many authored durations (e.g.
+    # 0.68 s) do not. Always evaluate the final key at the actual clip endpoint:
+    # otherwise looping clips jump at the seam and one-shots can stop mid-pose.
+    last = max(1, round(duration * FPS))
+    indices = list(range(0, last, step)) + [last]
+    frames = [float(i + 1) for i in indices]
+    times = [min(i / FPS, duration) for i in indices[:-1]] + [duration]
     bones = [b.name for b in arm.data.bones]
     quats = {b: [] for b in bones}
     locs = {b: [] for b in bones}

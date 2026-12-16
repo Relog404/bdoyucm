@@ -1,6 +1,6 @@
 # SWAT × AK-74M — FPS Animation Pack (Bodycam style)
 
-A complete, game-ready animation pack for a first-person SWAT operator holding an AK-74M,
+An animation pack for a first-person SWAT operator holding an AK-74M,
 built in the spirit of *Bodycam* (Reissad Studio): bladed tactical stances, realistic recoil,
 stress-dependent reloads, fumbles, weapon inspect and mag-check.
 
@@ -13,8 +13,8 @@ stress-dependent reloads, fumbles, weapon inspect and mag-check.
 Meshes: `Operator_Body` + `Operator_Head` (SWAT operator, ~1.84 m, NVG on helmet), `AK74M` (rifle with
 operating parts: bolt, trigger, selector, magazine, mag release), `AK_FreshMag` (spare magazine).
 One armature `OperatorRig` (62 bones; includes `Camera_FPV` chest bodycam bone and `Camera_ADS` eye-level
-aiming camera bone attached to the Head). All clips are **in-place** (root stays at origin) and start/end on
-the `idle_lowready` pose, so they can be chained and blended in a game.
+aiming camera bone attached to the Head). All clips are **in-place** (root stays at origin).
+Clips use different starting and ending stances; blend between compatible poses in the game.
 
 | Group | Clips |
 |---|---|
