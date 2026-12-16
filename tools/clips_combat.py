@@ -13,7 +13,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import rig_def  # noqa: E402
 import poses  # noqa: E402
-from anim_core import bell, clamp, ease_in, ease_out, lerp, loop_noise, pulse, remap, smooth, smooth_noise, smoother, window  # noqa: E402
+from anim_core import Track, bell, clamp, ease_in, ease_out, lerp, loop_noise, pulse, remap, smooth, smooth_noise, smoother, window  # noqa: E402
 from clips_locomotion import clip, register_clip, _carry_rifle, _idle_sway, ONESHOT_CLIPS, LOOP_CLIPS, CLIP_META  # noqa: E402
 from rig_solver import euler_quat  # noqa: E402
 
@@ -56,8 +56,11 @@ def fire_times(duration, first, interval, count):
 # ADS firing
 # ---------------------------------------------------------------------------------------
 def _ads_fire_pose(P, t, shots, dur, crouch=False, climb_rate=0.35, amp=1.0, yaw_drift=10.0,
-                   lateral=0.012, trigger_len=0.07, back_kick=0.012, pitch_kick=3.2, roll_kick=1.2):
+                   lateral=0.012, trigger_len=0.07, back_kick=None, pitch_kick=2.0, roll_kick=0.6,
+                   recoil_bob=0.0025):
     """ADS pose with recoil for a list of shot times."""
+    if back_kick is None:
+        back_kick = 0.008 if crouch else 0.0
     P.rig.reset()
     P.reset_parts(mag_visible=True, fresh_visible=False, bolt=0.0)
     # sum recoil; after the last shot decay smoothly to zero by the end
@@ -98,7 +101,7 @@ def _ads_fire_pose(P, t, shots, dur, crouch=False, climb_rate=0.35, amp=1.0, yaw
     Wm, rs, d = poses.ads_pose(
         P,
         sway=(0.0, 0.0, 0.0),
-        bob=0.0008 * br - 0.0025 * kick,
+        bob=0.0008 * br - recoil_bob * kick,
         yaw=-climb_yaw * 0.6,
         pitch=-1.05 * climb_pitch,
         roll=roll_kick * kick,
@@ -114,7 +117,7 @@ def _ads_fire_pose(P, t, shots, dur, crouch=False, climb_rate=0.35, amp=1.0, yaw
 
 @clip("fire_ads_single", 0.55, False, "Single aimed shot from ADS: trigger pull, recoil, recovery.")
 def fire_ads_single(P, t):
-    _ads_fire_pose(P, t, [0.10], 0.55, climb_rate=0.45, amp=1.0)
+    _ads_fire_pose(P, t, [0.10], 0.55, climb_rate=0.45, amp=1.0, pitch_kick=4.0)
 
 
 @clip("fire_ads_burst", 0.95, False, "Three-round aimed burst from ADS.")
@@ -129,7 +132,7 @@ def fire_ads_auto(P, t):
 
 @clip("fire_crouch_ads_single", 0.60, False, "Single aimed shot from a crouched ADS stance.")
 def fire_crouch_ads_single(P, t):
-    _ads_fire_pose(P, t, [0.10], 0.60, crouch=True, climb_rate=0.4, amp=1.0)
+    _ads_fire_pose(P, t, [0.10], 0.60, crouch=True, climb_rate=0.4, amp=1.0, recoil_bob=0.012)
 
 
 @clip("fire_crouch_ads_burst", 1.00, False, "Three-round aimed burst while crouched.")
@@ -291,6 +294,60 @@ def _mat_blend(M0, M1, u):
     return M
 
 
+# Offsets along the raise/lower path, in world metres and degrees.  They route the
+# stock around the operator instead of interpolating it through the collar.
+_ADS_PATH = Track([
+    (0.0, (0, 0, 0, 0, 0, 0)),
+    (.035/.32, (0, 0, 0, 0, 0, 0)),
+    (.06/.32, (-.000845, -.002295, .000247, 1.946, .258, -3.552)),
+    (.065/.32, (-.000845, -.002295, .000247, 1.946, .258, -3.552)),
+    ((2/30)/.32, (-.00392164, -.00827692, .00020862, 1.97784, .28825, -3.52353)),
+    (.10/.32, (-.01248, .00045, -.00558, 6.78, 4.85, .77)),
+    (.14/.32, (.00518, -.00466, .00609, 14.57, .98, 1.14)),
+    (.18/.32, (-.00972, .00126, .00031, 14.99, 6.72, -3.64)),
+    (.215/.32, (-.01386, -.00823, .01028, 11.46, 12.47, -1.5)),
+    (.22/.32, (-.00922, -.00118, .00019, 14.41, 13.06, -2.15)),
+    (.23/.32, (-.00302, -.00671, -.0106, 16.65, 20.94, -4.87)),
+    ((7/30)/.32, (-.0024774, -.0286656, -.0101556, 13.2056, 28.9474, -7.9756)),
+    (.235/.32, (-.006, -.008, -.010, 12, 25, -4)),
+    (.24/.32, (-.00542, -.00865, -.01262, 14.37, 24.23, -2.71)),
+    (.2425/.32, (-.00346, -.00803, -.01133, 14.08, 24.51, -9.44)),
+    (.245/.32, (-.00460, -.00691, -.00892, -3.51, 21.17, -3.48)),
+    (.25/.32, (.002, 0, -.014, 0, 18, -2)),
+    ((8/30)/.32, (-.0050370, -.0232407, -.0041852, -7.4074, 10.5926, -11.8102)),
+    (.27/.32, (-.011, -.017, .002, -8, 10, -13)),
+    (1.0, (0, 0, 0, 0, 0, 0)),
+])
+# The reverse clip has a different frame grid; these keys keep the baked
+# interpolation clear of the torso, not just the procedural sample poses.
+_ADS_PATH_OUT = Track(_ADS_PATH.keys + [
+    (1.0 - (2/30)/.30, (-.0200829, -.0008720, -.0033589, -5.4430, 23.4001, -2.0618)),
+    (1.0 - (3/30)/.30, (-.0215827, -.0119175, .0277143, 26.7333, 25.4321, -10.3891)),
+    (1.0 - (6/30)/.30, (-.0111719, .0000715, -.0047156, 7.3570, 4.5633, .7974)),
+    (1.0 - (7/30)/.30, (-.0062853, -.0080732, -.0002239, 2.3366, .6291, -3.2027)),
+])
+
+
+def _ads_transition_grip(P, Wm, progress, u):
+    # Avoid the support ring finger cutting through the fore-end during baked interpolation.
+    curls = {"Thumb": (12.5, 8.0, 4.5 * (1.0 - u)),
+             "Ring": (38.5, 41.6, 26.2 + 6.0 * math.sin(math.pi * progress))}
+    P.grip_left(Wm, curls=curls)
+
+
+def _ads_transition_weapon(P, progress, lowered=False):
+    """Evaluate the raise/lower weapon path at normalized progress."""
+    u = smoother(clamp(progress))
+    M = _mat_blend(_low_weapon(P), _ads_target_weapon(P), u)
+    x, y, z, yaw, pitch, roll = (_ADS_PATH_OUT if lowered else _ADS_PATH).at(progress)
+    rot = (Quaternion((0, 0, 1), math.radians(yaw)) @
+           Quaternion((1, 0, 0), math.radians(pitch)) @
+           Quaternion((0, 1, 0), math.radians(roll)))
+    Wm = (rot @ M.to_quaternion()).to_matrix().to_4x4()
+    Wm.translation = M.translation + V((x, y, z))
+    return Wm
+
+
 @clip("ads_in", 0.32, False, "Raise the rifle from low-ready to aim down sights (with a short stance step).",
       tags=["transition"])
 def ads_in(P, t):
@@ -302,14 +359,11 @@ def ads_in(P, t):
     ml = smooth(clamp((t - 0.03) / 0.17))
     mr = smooth(clamp((t - 0.12) / 0.19))
     _pose_blend_ads(P, u, move_l=ml, move_r=mr)
-    M_ads = _ads_target_weapon(P)
-    M_low = _low_weapon(P)
-    # slight upward overshoot so the weapon "settles" into the shoulder
-    k = clamp(u + 0.05 * math.sin(math.pi * u) * (1 - u))
-    Wm = _mat_blend(M_low, M_ads, k)
+    progress = clamp(t / dur)
+    Wm = _ads_transition_weapon(P, progress)
     P.rig.pose_pos_rot("Weapon", Wm.translation, Wm.to_3x3())
     P.grip_right(Wm)
-    P.grip_left(Wm)
+    _ads_transition_grip(P, Wm, progress, u)
     P.trigger_finger(0.0)
 
 
@@ -325,12 +379,11 @@ def ads_out(P, t):
     ml = 1.0 - smooth(clamp((t - 0.14) / 0.16))
     mr = 1.0 - smooth(clamp((t - 0.02) / 0.16))
     _pose_blend_ads(P, u, move_l=ml, move_r=mr)
-    M_ads = _ads_target_weapon(P)
-    M_low = _low_weapon(P)
-    Wm = _mat_blend(M_ads, M_low, w)
+    progress = 1.0 - clamp(t / dur)
+    Wm = _ads_transition_weapon(P, progress, lowered=True)
     P.rig.pose_pos_rot("Weapon", Wm.translation, Wm.to_3x3())
     P.grip_right(Wm)
-    P.grip_left(Wm)
+    _ads_transition_grip(P, Wm, progress, u)
     P.trigger_finger(0.0)
 
 

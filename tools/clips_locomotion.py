@@ -212,7 +212,7 @@ def walk_ads(P, t):
                                  yaw=poses.ADS_YAW + 0.25 * math.sin(w + 0.4),
                                  pitch=poses.ADS_PITCH + 0.2 * math.cos(2 * w))
     P.grip_right(Wm)
-    P.grip_left(Wm)
+    P.grip_left(Wm, curls=poses.ADS_LEFT_CURL)
     P.trigger_finger(0.0)
 
 
@@ -392,7 +392,7 @@ def walk_ads_crouch(P, t):
     P.rig.reset()
     P.reset_parts(mag_visible=True, fresh_visible=False, bolt=0.0)
     per = 1.30
-    g = Gait(period=per, stride=0.85, stance_frac=0.66, lift=0.05, bob=0.012, sway=0.012,
+    g = Gait(period=per, stride=0.85, stance_frac=0.66, lift=0.05, bob=0.014, sway=0.012,
              lean=0.0, hip_yaw=3.6, hip_roll=2.4, crouch=0.0)
     ph = (t / per) % 1.0
     w = 2 * math.pi * ph
@@ -416,8 +416,8 @@ def walk_ads_crouch(P, t):
             pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = poses.ADS_FOOT_R_YAW; pole = (-0.30, -1.0, 0.0)
         P.leg(side, pos, foot_yaw=yaw, foot_pitch=pitch, foot_roll=roll * 0.5, knee_pole=pole)
     Wm, rs, d = poses.ads_weapon(P, sway=(0.0012 * math.sin(w + 0.5), 0, 0.001 * math.cos(2 * w)),
-                                 yaw=poses.ADS_YAW + 0.25 * math.sin(w + 0.4),
-                                 pitch=poses.ADS_PITCH + 0.2 * math.cos(2 * w))
+                                 yaw=poses.ADS_CROUCH_YAW + 0.25 * math.sin(w + 0.4),
+                                 pitch=poses.ADS_CROUCH_PITCH + 0.2 * math.cos(2 * w), ads_crouch=True)
     P.grip_right(Wm)
-    P.grip_left(Wm)
+    P.grip_left(Wm, curls=poses.ADS_LEFT_CURL)
     P.trigger_finger(0.0)

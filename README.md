@@ -65,10 +65,10 @@ python tools/export_glb.py         # export release/swat_ak74m_animation_pack.gl
 
 ## Known limits
 * Geometry QA (`python tools/qa_check.py` with bpy) samples eight times per clip; it is not a
-  continuous collision test. ADS holds and the ADS transitions still have rifle/body intersections
-  or less than 1 cm clearance, especially around the neck and collar. Review these clips before
-  production use. The movement heuristic exempts idle clips and considers rotation as well as
-  translation; a stable idle or a recoil pivot need not translate the rifle by 1.5 cm.
+  continuous collision test. `python tests/test_animation_regressions.py` also samples ADS holds
+  and the baked transition channels more densely. Review motion and clearance in the target engine.
+  The movement heuristic exempts idle clips and considers rotation as well as translation; a stable
+  idle or a recoil pivot need not translate the rifle by 1.5 cm.
 * Head overlap is reported separately by the QA tool and does not affect its PASS/FIX flag; it
   should still be visually reviewed, including the intended cheek-to-stock contact.
 * Clips are in place (no root motion by design).

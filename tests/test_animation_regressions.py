@@ -66,8 +66,11 @@ class AnimationRegressions(unittest.TestCase):
                         self.qa.set_pose(clip, duration * i / 8)
                     self.assertEqual(aim.call_count, 1)
                     kwargs = aim.call_args.kwargs
-                    self.assertLessEqual(abs(kwargs["yaw"] - poses.ADS_YAW), 0.250001)
-                    self.assertLessEqual(abs(kwargs["pitch"] - poses.ADS_PITCH), 0.200001)
+                    crouch = clip.endswith("_crouch")
+                    base_yaw = poses.ADS_CROUCH_YAW if crouch else poses.ADS_YAW
+                    base_pitch = poses.ADS_CROUCH_PITCH if crouch else poses.ADS_PITCH
+                    self.assertLessEqual(abs(kwargs["yaw"] - base_yaw), 0.250001)
+                    self.assertLessEqual(abs(kwargs["pitch"] - base_pitch), 0.200001)
 
     def test_bake_samples_true_endpoint_and_includes_last_frame(self):
         for duration, step in ((0.68, 1), (0.58, 3), (0.55, 1)):
@@ -103,11 +106,71 @@ class AnimationRegressions(unittest.TestCase):
                 finally:
                     bpy.data.actions.remove(action)
 
-    def test_ads_single_recoil_avoids_body_intersection(self):
-        rows, _ = self.qa.scan("fire_ads_single", fracs=[i / 32 for i in range(33)], verbose=False)
-        self.assertEqual(max(row["ovl"] for row in rows), 0)
-        self.assertEqual(max(row["fov"] for row in rows), 0)
-        # Clearance below 1 cm and head intersections are still known limitations.
+    def test_ads_holds_and_recoil_clear_body(self):
+        clips = ("idle_ads", "idle_ads_crouch", "walk_ads", "walk_ads_crouch",
+                 "fire_ads_single", "fire_ads_burst", "fire_ads_auto",
+                 "fire_crouch_ads_single", "fire_crouch_ads_burst")
+        for name in clips:
+            with self.subTest(clip=name):
+                rows, _ = self.qa.scan(name, fracs=[i / 32 for i in range(33)], verbose=False)
+                self.assertGreaterEqual(min(row["body"] for row in rows), 0.01)
+                self.assertEqual(max(row["ovl"] for row in rows), 0)
+                self.assertEqual(max(row["fov"] for row in rows), 0)
+
+    def test_baked_ads_holds_clear_body_and_fingers(self):
+        clips = ("idle_ads", "idle_ads_crouch", "walk_ads", "walk_ads_crouch",
+                 "fire_ads_single", "fire_ads_burst", "fire_ads_auto",
+                 "fire_crouch_ads_single", "fire_crouch_ads_burst")
+        for name in clips:
+            with self.subTest(clip=name):
+                fn = self.qa.clips[name]
+                def pose(t):
+                    fn(self.qa.P, t)
+                    return self.qa.P.channels(), self.qa.P.scale_dict()
+                action = bake_action(self.qa.arm, "test_ads", pose, fn.clip_duration, loop=fn.clip_loop)
+                try:
+                    self.qa.arm.animation_data.action = action
+                    self.qa.arm.animation_data.action_slot = action.slots[0]
+                    start, end = action.frame_range
+                    for i in range(33):
+                        frame = start + (end - start) * i / 32
+                        bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
+                        bpy.context.view_layer.update()
+                        state = self.qa.geo.snapshot()
+                        body, _ = state.gun_vs_body(samples=None)
+                        self.assertGreaterEqual(body, 0.01, f"{name}: frame {frame}")
+                        self.assertEqual(len(state.gun_overlap_body()), 0, f"{name}: frame {frame}")
+                        self.assertEqual(state.fingers_overlap_gun(), 0, f"{name}: frame {frame}")
+                finally:
+                    self.qa.arm.animation_data.action = None
+                    bpy.data.actions.remove(action)
+
+    def test_baked_ads_transitions_clear_body_and_fingers(self):
+        # Check interpolation of the actual 30 fps baked channels, not just poses
+        # sampled by the procedural QA. Head intersections are reported separately.
+        for name in ("ads_in", "ads_out"):
+            with self.subTest(clip=name):
+                fn = self.qa.clips[name]
+                def pose(t):
+                    fn(self.qa.P, t)
+                    return self.qa.P.channels(), self.qa.P.scale_dict()
+                action = bake_action(self.qa.arm, "test_transition", pose, fn.clip_duration, loop=False)
+                try:
+                    self.qa.arm.animation_data.action = action
+                    self.qa.arm.animation_data.action_slot = action.slots[0]
+                    start, end = action.frame_range
+                    for i in range(65):
+                        frame = start + (end - start) * i / 64
+                        bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
+                        bpy.context.view_layer.update()
+                        state = self.qa.geo.snapshot()
+                        body, _ = state.gun_vs_body(samples=None)
+                        self.assertGreaterEqual(body, 0.01, f"{name}: frame {frame}")
+                        self.assertEqual(len(state.gun_overlap_body()), 0, f"{name}: frame {frame}")
+                        self.assertEqual(state.fingers_overlap_gun(), 0, f"{name}: frame {frame}")
+                finally:
+                    self.qa.arm.animation_data.action = None
+                    bpy.data.actions.remove(action)
 
     def test_lowready_walk_clearance_across_cycle(self):
         # Denser than the default eight-point report, including the loop boundary.
