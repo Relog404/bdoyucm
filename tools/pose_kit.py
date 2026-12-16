@@ -61,6 +61,9 @@ class Poser:
         hips_off: extra translation of the hips relative to the root.
         """
         r = self.rig
+        # Idempotent: always derive the hips position from the parent (Root) chain, not from a
+        # previously posed hips, so calling body() twice in one frame does not accumulate offsets.
+        r.refresh("Hips")
         r.eval_down("Hips")
         hp = r.P["Hips"].translation + V(hips_off)
         r.pose_pos_rot("Hips", hp, euler_quat(*hips).to_matrix() @ r.rest_rot["Hips"])
@@ -186,7 +189,7 @@ class Poser:
             Wm = self.weapon_matrix()
         g = rig_def.GRIP_R
         self._gun_hand("Right", g["wrist"], g["F"], g["D"], Wm)
-        c = dict(Index=(28, 45, 25), Middle=(62, 78, 45), Ring=(66, 80, 48), Pinky=(68, 82, 50), Thumb=(18, 12, 8))
+        c = dict(rig_def.CURL_R)
         if curls:
             c.update(curls)
         self.hands.curl_fingers("Right", c)
@@ -197,7 +200,7 @@ class Poser:
             Wm = self.weapon_matrix()
         g = rig_def.GRIP_L
         self._gun_hand("Left", g["wrist"], g["F"], g["D"], Wm)
-        c = dict(Index=(42, 48, 30), Middle=(46, 52, 32), Ring=(50, 54, 34), Pinky=(54, 56, 36), Thumb=(28, 18, 10))
+        c = dict(rig_def.CURL_L)
         if curls:
             c.update(curls)
         self.hands.curl_fingers("Left", c)
@@ -382,8 +385,11 @@ class Poser:
 
     def apply(self):
         ch = self.rig.channels()
+        sc = self.rig.scales
         for pb in self.arm.pose.bones:
             q, l = ch.get(pb.name, (Quaternion((1, 0, 0, 0)), V((0, 0, 0))))
             pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = q
             pb.location = l
+            sv = sc.get(pb.name, 1.0)
+            pb.scale = (sv, sv, sv)

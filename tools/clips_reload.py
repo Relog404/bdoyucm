@@ -31,15 +31,23 @@ V = Vector
 # ---------------------------------------------------------------------------------------
 # Reload working stance (calibrated: calib_reload2/3 + rk renders)
 # ---------------------------------------------------------------------------------------
-RELOAD_POS = V((0.0, -0.16, 1.24))
-RELOAD_ANG = (65.0, 30.0, 10.0)
+RELOAD_POS = V((-0.1226, -0.1776, 1.3971))
+RELOAD_ANG = (69.8, 21.8, 4.2)
 RELOAD_CROUCH = 0.10
 RELOAD_LEAN = 15.0
 RELOAD_LOOK = 20.0
 
 # Rack stance: rifle a bit higher & more upright so the charging handle is easy to reach
-RACK_POS = V((0.012, -0.168, 1.256))
-RACK_ANG = (56.0, 26.0, 30.0)
+RACK_POS = V((-0.085, -0.233, 1.379))
+RACK_ANG = (81.3, 20.4, 14.5)
+
+# fingers relax while the left hand travels between two holds (fraction of uncurl at mid)
+MID_OPEN = 0.55
+# mid-flight finger tilt (world axes) per hand segment: lifts the fingers over the receiver
+SEG_FLIFT = {"over->guard": (0.0, 0.0, 1.5)}
+SIDE_FRAC = 0.55
+SEG_ARC_LOCAL = {"side->bolt0": (0.0, 0.12, 0.16), "mag_seated->side": (0.0, -0.10, 0.04)}
+SEG_OPEN = {"side->bolt0": 0.95, "guard->mag_grab": 1.0, "mag_seated->guard": 1.0}
 
 # hand grasp on a magazine (calibrated)
 MAG_GRAB_LOCAL = V((0.0, 0.118, -0.085))
@@ -49,7 +57,7 @@ MAG_WRIST_LOCAL = MAG_GRAB_LOCAL - MAG_F * 0.085 - MAG_D * 0.02
 MAG_BOTTOM_LOCAL = V((0.0, 0.118, -0.165))
 
 # pouch holding the spare magazine (rest space, attached to Spine1)
-POUCH = V((0.085, -0.235, 1.215))
+POUCH = V((0.065, -0.275, 1.310))
 POUCH_ANG = (10.0, -5.0, 15.0)
 
 # front catch of the magazine well: rocking pivot for insert / removal (gun-local)
@@ -59,18 +67,36 @@ MAG_OUT_ROT = 14.0
 MAG_WELL_OFF = V((0.0, 0.006, -0.030))
 MAG_WELL_ROT = 24.0
 
-# bolt / charging handle (gun-local)
+# mid-point offsets of the carried-magazine bezier (world axes, metres) — tuned so the
+# old/new magazine arcs in front of the chest instead of through it
+CARRY_OLD_CTRL = (-0.140, -0.120, 0.160)
+CARRY_FRESH_CTRL = (-0.100, -0.140, -0.060)
+
+# dropped (speed reload) magazine: initial velocity in WORLD axes, m/s (+X left, -Y forward).
+# It has to leave the well forward/left of the body, not straight down through the belly.
+DROP_VEL_W = (0.80, -0.60, 0.0)
+
+# bolt / charging handle (gun-local). Grasp calibrated so neither the palm nor the
+# curled fingers cut the receiver while the charging handle is pulled back.
 BOLT_TRAVEL = 0.072
-BOLT_F = V((0.90, 0.20, -0.38)).normalized()
-BOLT_D = V((0.05, -0.40, 0.91)).normalized()
-BOLT_WRIST_OFF = -BOLT_F * 0.062 + BOLT_D * 0.024
+BOLT_F = V((0.79, 0.58, -0.21)).normalized()
+BOLT_D = V((0.13, 0.18, 0.97)).normalized()
+BOLT_DEPTH = 0.041
+BOLT_DOFF = 0.048
+BOLT_GRASP_OFF = V((-0.014, 0.0, 0.004))     # gun-local: a touch inward so the thumb clears the receiver
+BOLT_WRIST_OFF = -BOLT_F * BOLT_DEPTH + BOLT_D * BOLT_DOFF + BOLT_GRASP_OFF
+
+# runtime tuning overrides (used by the offline calibrators; empty in normal runs)
+_TUNE = {}
 
 # curls presets
-CURL_GUARD = dict(Index=(42, 48, 30), Middle=(46, 52, 32), Ring=(50, 54, 34), Pinky=(54, 56, 36), Thumb=(28, 18, 10))
-CURL_MAG = dict(Index=(38, 48, 28), Middle=(42, 52, 30), Ring=(44, 54, 32), Pinky=(46, 56, 34), Thumb=(26, 18, 10))
+CURL_GUARD = dict(rig_def.CURL_L)
+CURL_MAG = dict(Index=(30.4, 38.4, 22.4), Middle=(33.6, 41.6, 24.0), Ring=(35.2, 43.2, 25.6), Pinky=(36.8, 44.8, 27.2), Thumb=(20.8, 14.4, 8.0))
 CURL_MAG_SLAP = dict(Index=(14, 18, 10), Middle=(16, 20, 12), Ring=(18, 22, 14), Pinky=(20, 24, 16), Thumb=(16, 12, 8))
-CURL_BOLT = dict(Index=(55, 62, 36), Middle=(60, 66, 40), Ring=(62, 68, 42), Pinky=(64, 70, 44), Thumb=(30, 20, 12))
+CURL_BOLT = dict(Index=(46.8, 52.7, 30.6), Middle=(51.0, 56.1, 34.0), Ring=(52.7, 57.8, 35.7), Pinky=(40.8, 44.6, 28.1), Thumb=(17.0, 11.0, 6.5))
 CURL_OPEN = dict(Index=(10, 12, 6), Middle=(12, 14, 8), Ring=(14, 16, 10), Pinky=(16, 18, 12), Thumb=(12, 8, 4))
+# relaxed grip used as the left hand comes off the charging handle
+BOLT_CURL_OPEN = dict(Index=(28, 32, 18), Middle=(32, 36, 20), Ring=(34, 38, 22), Pinky=(36, 40, 24), Thumb=(20, 14, 8))
 
 
 # ---------------------------------------------------------------------------------------
@@ -91,10 +117,10 @@ def gun_frame(Wm, off=(0, 0, 0), rot=(0, 0, 0), pivot=None):
     return Wm @ T @ R
 
 
-def pouch_frame(D1):
-    """Spine1-attached frame whose magazine grab point sits at POUCH."""
+def pouch_frame(D1, off=(0.0, 0.0, 0.0)):
+    """Spine1-attached frame whose magazine grab point sits at POUCH (+off, rest axes)."""
     R = _R(*POUCH_ANG)
-    p = POUCH - (R.to_3x3() @ MAG_GRAB_LOCAL)
+    p = (POUCH + V(off)) - (R.to_3x3() @ MAG_GRAB_LOCAL)
     M = R.copy()
     M.translation = p
     return D1 @ M
@@ -133,16 +159,23 @@ def hs(wrist, f, d, curls, pole):
     return (V(wrist), f, d, curls, V(pole))
 
 
-def hs_blend(A, B, u, lift=(0, 0, 0)):
+def hs_blend(A, B, u, lift=(0, 0, 0), open_mid=0.0, f_lift=(0, 0, 0)):
     w = A[0].lerp(B[0], u)
+    b = 4.0 * u * (1.0 - u)
     if any(lift):
-        w = w + V(lift) * (4.0 * u * (1.0 - u))
+        w = w + V(lift) * b
     f = A[1].lerp(B[1], u)
     d = A[2].lerp(B[2], u)
+    if any(f_lift):
+        # tilt the fingers (world axes) at mid-flight — e.g. lift them over the receiver
+        f = f + V(f_lift) * b
+        d = d + V((0.0, 0.0, 1.0)) * max(0.0, V(f_lift).z) * b * 0.5
+    # open_mid: the fingers uncurl while the hand travels between two holds (0..1)
+    op = 1.0 - open_mid * 4.0 * u * (1.0 - u)
     curls = {}
     for k in A[3]:
         ca, cb = A[3][k], B[3].get(k, A[3][k])
-        curls[k] = tuple(ca[i] + (cb[i] - ca[i]) * u for i in range(3))
+        curls[k] = tuple((ca[i] + (cb[i] - ca[i]) * u) * op for i in range(3))
     pole = A[4].lerp(B[4], u)
     return hs(w, f, d, curls, pole)
 
@@ -171,6 +204,7 @@ POLE_POUCH = V((0.75, 0.40, -0.45))
 POLE_WELL = V((0.80, 0.25, -0.45))
 POLE_OVER = V((0.82, 0.42, -0.32))
 POLE_RETURN = V((0.80, 0.25, -0.40))
+POLE_BOLT = V((0.0, -0.60, 0.80))     # gun-local: elbow up and back (clears the receiver)
 
 
 def att_guard(P, c):
@@ -180,32 +214,55 @@ def att_guard(P, c):
     return hs(W @ V(g["wrist"]), R @ V(g["F"]), R @ V(g["D"]), CURL_GUARD, POLE_GUARD)
 
 
+MAG_DEPTH = 0.068
+MAG_DOFF = -0.066
+
+
 def att_mag_frame(P, c, frame, curls=None):
-    return hs_from_frame(frame, MAG_GRAB_LOCAL, MAG_F, MAG_D, curls or CURL_MAG, POLE_MAG, 0.085, -0.02)
+    return hs_from_frame(frame, MAG_GRAB_LOCAL, MAG_F, MAG_D, curls or CURL_MAG, POLE_MAG, MAG_DEPTH, MAG_DOFF)
 
 
 def att_mag_at(P, c, frame):
     """Hand on the magazine at a specific frame (pouch / well / seated)."""
-    return hs_from_frame(frame, MAG_GRAB_LOCAL, MAG_F, MAG_D, CURL_MAG, POLE_MAG, 0.085, -0.02)
+    return hs_from_frame(frame, MAG_GRAB_LOCAL, MAG_F, MAG_D, CURL_MAG, POLE_MAG, MAG_DEPTH, MAG_DOFF)
 
 
 def att_bolt(P, c, pull, curls=None):
     W = c["Wm"]
     R = W.to_3x3()
     knob = V(rig_def.GUN_BOLT_HANDLE) + V((0.0, -BOLT_TRAVEL * pull, 0.0))
-    wrist = knob + BOLT_WRIST_OFF
-    return hs(W @ wrist, R @ BOLT_F, R @ BOLT_D, curls or CURL_BOLT, POLE_OVER)
+    wrist = knob - BOLT_F * BOLT_DEPTH + BOLT_D * BOLT_DOFF + BOLT_GRASP_OFF
+    return hs(W @ wrist, R @ BOLT_F, R @ BOLT_D, curls or CURL_BOLT, R @ POLE_BOLT)
+
+
+OVER_WRIST_LOCAL = V((0.120, 0.180, 0.160))
+OVER_F = V((0.79, 0.58, -0.21)).normalized()
+OVER_D = V((0.13, 0.18, 0.97)).normalized()
+OVER_POLE_LOCAL = V((0.0, -0.20, 1.00))    # gun-local: elbow above the receiver, clear of it
+
+
+SIDE_WRIST_LOCAL = V((-0.010, 0.150, 0.190))
+SIDE_F = V((0.80, -0.27, 0.21)).normalized()
+SIDE_D = V((-0.01, 0.36, 0.96))
+SIDE_POLE_LOCAL = V((0.0, -0.30, 0.88))
+
+
+def att_side(P, c, curls=None):
+    """Left hand on the LEFT side of the receiver, halfway between the magazine well
+    and the charging handle (it goes around the magazine, not through it)."""
+    W = c["Wm"]
+    R = W.to_3x3()
+    d = V(SIDE_D) - SIDE_F * V(SIDE_D).dot(SIDE_F)
+    return hs(W @ SIDE_WRIST_LOCAL, R @ SIDE_F, R @ d.normalized(), curls or BOLT_CURL_OPEN,
+              R @ SIDE_POLE_LOCAL)
 
 
 def att_over(P, c, curls=None):
-    """Left hand just off the charging handle, right side of the receiver, on the way
-    back to the handguard (does not cross in front of the face)."""
+    """Left hand just off the charging handle, on the way back to the handguard
+    (does not cross in front of the face / receiver)."""
     W = c["Wm"]
     R = W.to_3x3()
-    fl = V((0.55, 0.70, -0.45)).normalized()
-    dl = V((0.25, -0.50, 0.83)).normalized()
-    wrist = V((0.020, 0.205, 0.020))
-    return hs(W @ wrist, R @ fl, R @ dl, curls or CURL_OPEN, POLE_RETURN)
+    return hs(W @ OVER_WRIST_LOCAL, R @ OVER_F, R @ OVER_D, curls or BOLT_CURL_OPEN, R @ OVER_POLE_LOCAL)
 
 
 # ---------------------------------------------------------------------------------------
@@ -225,12 +282,17 @@ def make_spec(
     lean_work=RELOAD_LEAN,
     glance=False,
     seed=1,
+    lift=(0.0, 0.0, 0.0),      # rest-space offset + angle delta of the reload hold (crouched clips)
+    pouch_off=(0.0, 0.0, 0.0),  # rest-space offset of the spare-mag pouch (crouched clips)
+    fresh_ctrl=CARRY_FRESH_CTRL,  # bezier control offset for the fresh mag on its way to the well
 ):
     s = dict(dur=dur, t_ready=t_ready, t_grab=t_grab, t_rel=t_rel, t_out=t_out, t_pouch=t_pouch,
              t_fresh=t_fresh, t_well=t_well, t_ins=t_ins, t_seat=t_seat, t_guard=t_guard,
              t_lower_start=t_lower_start, mode=mode, rack=rack, rack_slip=rack_slip,
              ins_fumble=ins_fumble, stress=stress, crouch_base=crouch_base,
-             crouch_work=crouch_work, lean_work=lean_work, glance=glance, seed=seed)
+             crouch_work=crouch_work, lean_work=lean_work, glance=glance, seed=seed, lift=tuple(lift),
+             pouch_off=tuple(pouch_off), fresh_ctrl=tuple(fresh_ctrl))
+    lift = tuple(lift)
 
     # ---- body tracks -------------------------------------------------------------
     look0 = -2.0
@@ -258,22 +320,35 @@ def make_spec(
 
     # ---- weapon tracks -----------------------------------------------------------
     steps = 0.0
+    # the working hold (and the rack hold) can be shifted up/closer for the crouched clip
+    RL_POS = RELOAD_POS + V(lift)
+    RL_ANG = (RELOAD_ANG[0] + lift[3] if len(lift) > 3 else RELOAD_ANG[0], RELOAD_ANG[1], RELOAD_ANG[2])
+    RK_POS = RACK_POS + V(lift[:3])
     wp = [(0.0, poses.LOWREADY_POS), (0.055, poses.LOWREADY_POS + V((0, 0.004, -0.012))),
-          (t_ready, RELOAD_POS)]
+          (t_ready, RL_POS)]
     wa = [(0.0, poses.LOWREADY_ANG), (0.055, (poses.LOWREADY_ANG[0] - 2.0, poses.LOWREADY_ANG[1] - 2.0, poses.LOWREADY_ANG[2])),
-          (t_ready, RELOAD_ANG)]
+          (t_ready, RL_ANG)]
     # small settling bump when the rifle arrives in the reload hold
-    wp.append((t_ready + 0.07, RELOAD_POS + V((0, 0.003, -0.004))))
-    wp.append((t_ready + 0.16, RELOAD_POS))
-    wa.append((t_ready + 0.07, (RELOAD_ANG[0] + 1.2, RELOAD_ANG[1] - 1.5, RELOAD_ANG[2])))
-    wa.append((t_ready + 0.16, RELOAD_ANG))
+    # mid-point of the low-ready -> reload hold raise: the rifle comes UP toward the chest
+    # first (it hangs at belt height in low-ready, so the direct line would cut the belly)
+    t_mid_in = 0.055 + (t_ready - 0.055) * 0.5
+    wp.append((t_mid_in, poses.LOWREADY_POS.lerp(RELOAD_POS, 0.5) + V((0.0, -0.06, 0.04))))
+    wa.append((t_mid_in, tuple(poses.LOWREADY_ANG[i] + (RELOAD_ANG[i] - poses.LOWREADY_ANG[i]) * 0.5 for i in range(3))))
+    wp.append((t_ready + 0.07, RL_POS + V((0, 0.003, -0.004))))
+    wp.append((t_ready + 0.16, RL_POS))
+    wa.append((t_ready + 0.07, (RL_ANG[0] + 1.2, RL_ANG[1] - 1.5, RL_ANG[2])))
+    wa.append((t_ready + 0.16, RL_ANG))
+    # ... and the same arc on the way back down to low-ready
+    t_mid_out = t_lower_start + (dur - 0.04 - t_lower_start) * 0.5
+    wp.append((t_mid_out, RELOAD_POS.lerp(poses.LOWREADY_POS, 0.5) + V((0.0, -0.06, 0.04))))
+    wa.append((t_mid_out, tuple(RELOAD_ANG[i] + (poses.LOWREADY_ANG[i] - RELOAD_ANG[i]) * 0.5 for i in range(3))))
     if rack is not None:
-        wp += [(rack["start"], RELOAD_POS), (rack["grab"], RACK_POS), (rack["rel"] + 0.02, RACK_POS)]
-        wa += [(rack["start"], RELOAD_ANG), (rack["grab"], RACK_ANG), (rack["rel"] + 0.02, RACK_ANG),
+        wp += [(rack["start"], RL_POS), (rack["grab"], RK_POS), (rack["rel"] + 0.02, RK_POS)]
+        wa += [(rack["start"], RL_ANG), (rack["grab"], RACK_ANG), (rack["rel"] + 0.02, RACK_ANG),
                (rack["rel"] + 0.10, (RACK_ANG[0] - 1.5, RACK_ANG[1] - 2.0, RACK_ANG[2]))]
-        wp.append((rack["rel"] + 0.10, RACK_POS + V((0, 0.004, -0.008))))
-    wp += [(t_lower_start, RELOAD_POS), (dur - 0.04, poses.LOWREADY_POS), (dur, poses.LOWREADY_POS)]
-    wa += [(t_lower_start, RELOAD_ANG), (dur - 0.04, poses.LOWREADY_ANG), (dur, poses.LOWREADY_ANG)]
+        wp.append((rack["rel"] + 0.10, RK_POS + V((0, 0.004, -0.008))))
+    wp += [(t_lower_start, RL_POS), (dur - 0.04, poses.LOWREADY_POS), (dur, poses.LOWREADY_POS)]
+    wa += [(t_lower_start, RL_ANG), (dur - 0.04, poses.LOWREADY_ANG), (dur, poses.LOWREADY_ANG)]
     s["wpos"] = Track(sorted(wp, key=lambda k: k[0]))
     s["wang"] = Track(sorted(wa, key=lambda k: k[0]))
 
@@ -281,7 +356,7 @@ def make_spec(
     segs = []
     t_lift_grab = t_grab - 0.16 - 0.04 * stress
     segs.append((0.0, t_ready - 0.05, "guard", "guard", None))
-    segs.append((t_ready - 0.05, t_grab, "guard", "mag_grab", (-0.02, -0.05, 0.02)))
+    segs.append((t_ready - 0.05, t_grab, "guard", "mag_grab", (-0.01, 0.14, -0.25)))
     segs.append((t_grab, t_rel - 0.07, "mag_grab", "mag_grab", None))
     segs.append((t_rel - 0.07, t_out, "mag_grab", "mag_grab", None))
     if mode == "stow":
@@ -301,16 +376,18 @@ def make_spec(
         segs.append((t_well, t_seat, "fresh", "fresh", None))
     if rack is None:
         segs.append((t_seat, t_seat + 0.10, "mag_seated", "mag_seated", None))
-        segs.append((t_seat + 0.10, t_guard, "mag_seated", "guard", (0.01, -0.05, -0.02)))
+        segs.append((t_seat + 0.10, t_guard, "mag_seated", "guard", (-0.04, 0.14, -0.20)))
         segs.append((t_guard, dur, "guard", "guard", None))
     else:
         segs.append((t_seat, rack["start"], "mag_seated", "mag_seated", None))
-        segs.append((rack["start"], rack["grab"], "mag_seated", "bolt0", (-0.07, 0.02, 0.07)))
+        t_side = rack["start"] + SIDE_FRAC * (rack["grab"] - rack["start"])
+        segs.append((rack["start"], t_side, "mag_seated", "side", (-0.03, -0.02, 0.03)))
+        segs.append((t_side, rack["grab"], "side", "bolt0", (0.0, 0.0, 0.04)))  # lift tuned below
         segs.append((rack["grab"], rack["pull"], "bolt0", "bolt0", None))
         segs.append((rack["pull"], rack["full"], "bolt0", "bolt1", None))
         segs.append((rack["full"], rack["rel"], "bolt1", "bolt1", None))
         segs.append((rack["rel"], rack["rel"] + 0.09, "bolt1", "over", (0.0, 0.0, 0.015)))
-        segs.append((rack["rel"] + 0.09, rack["ret"], "over", "guard", (-0.05, -0.03, 0.03)))
+        segs.append((rack["rel"] + 0.09, rack["ret"], "over", "guard", (0.0, 0.06, 0.06)))
         segs.append((rack["ret"], dur, "guard", "guard", None))
     s["segs"] = segs
 
@@ -376,29 +453,32 @@ def _mag_frame(spec, t, Wm, D1):
     rel_frame = gun_frame(Wm, MAG_OUT_OFF, (0, MAG_OUT_ROT, 0), pivot=MAG_PIVOT)
     if spec["mode"] == "drop":
         tau = t - spec["t_rel"]
-        # free-fall out of the well, tumbling
-        fall = -0.5 * 5.2 * tau * tau
-        f = gun_frame(Wm, MAG_OUT_OFF + V((0.004 * tau, 0.02 * tau, fall)),
+        # free-fall out of the well, tumbling (velocity is given in world axes)
+        fall = V((0.0, 0.0, -0.5 * 5.2 * tau * tau))
+        woff = V(DROP_VEL_W) * tau + fall
+        loff = Wm.to_3x3().inverted() @ woff
+        f = gun_frame(Wm, MAG_OUT_OFF + loff,
                       (6.0 * tau * 40.0, MAG_OUT_ROT + 60.0 * tau * 2.0, 25.0 * tau * 2.0))
         return f
     tp = spec["t_pouch"]
+    po = spec.get("pouch_off", (0.0, 0.0, 0.0))
     if t < tp:
         u = (t - spec["t_out"]) / max(tp - spec["t_out"], 1e-6)
-        B = pouch_frame(D1)
-        ctrl = (rel_frame.translation + B.translation) * 0.5 + V((-0.035, -0.075, 0.015))
+        B = pouch_frame(D1, po)
+        ctrl = (rel_frame.translation + B.translation) * 0.5 + V(CARRY_OLD_CTRL)
         return bezier_frame(rel_frame, B, ctrl, u)
-    return pouch_frame(D1)
+    return pouch_frame(D1, po)
 
 
 def _fresh_frame(spec, t, Wm, D1):
     """Frame of the FRESH magazine, or None when it is not out yet."""
     if t < spec["t_fresh"] - 0.015:
         return None
-    A = pouch_frame(D1)
+    A = pouch_frame(D1, spec.get("pouch_off", (0.0, 0.0, 0.0)))
     well = gun_frame(Wm, MAG_WELL_OFF, (0, MAG_WELL_ROT, 0), pivot=MAG_PIVOT)
     if t < spec["t_well"]:
         u = smooth(clamp((t - (spec["t_fresh"] - 0.015)) / max(spec["t_well"] - spec["t_fresh"] + 0.015, 1e-6)))
-        ctrl = (A.translation + well.translation) * 0.5 + V((-0.055, -0.085, 0.04))
+        ctrl = (A.translation + well.translation) * 0.5 + V(spec.get("fresh_ctrl", CARRY_FRESH_CTRL))
         return bezier_frame(A, well, ctrl, u)
     if t < spec["t_ins"]:
         # hover at the well, with a tiny wobble for stressed clips
@@ -481,7 +561,7 @@ def reload_at(P, t, spec):
     P.grip_right(Wm)
     # trigger finger: extended to press the mag catch paddle before the mag releases
     press = window(t, spec["t_rel"] - 0.16, spec["t_rel"] + 0.07, 0.07, 0.06)
-    idx_relaxed = (28.0, 45.0, 25.0)
+    idx_relaxed = tuple(rig_def.CURL_R["Index"])
     idx_ext = (6.0, 8.0, 5.0)
     P.hands.curl_fingers("Right", dict(Index=tuple(idx_relaxed[i] + (idx_ext[i] - idx_relaxed[i]) * press for i in range(3))))
     # mag catch paddle
@@ -515,10 +595,10 @@ def reload_at(P, t, spec):
     mag_scale = 1.0
     if spec["mode"] == "drop":
         tau = t - spec["t_rel"]
-        if tau > 0.30:
+        if tau > 0.17:
             mag_scale = 0.001
     else:
-        if t >= spec["t_pouch"] + 0.04:
+        if t >= spec["t_pouch"] - 0.02:
             mag_scale = 0.001
     if mf is not None and mag_scale > 0.5:
         if t < spec["t_rel"]:
@@ -541,7 +621,18 @@ def reload_at(P, t, spec):
     P.set_part_scale("Weapon_MagB", fresh_scale)
 
     # ---- left hand ----------------------------------------------------------------
+    po = spec.get("pouch_off", (0.0, 0.0, 0.0))
     a, b, u, arc = _seg_at(spec["segs"], t)
+    if _TUNE.get("arc"):
+        arc = _TUNE["arc"].get(f"{a}->{b}", arc)
+    fl = SEG_FLIFT.get(f"{a}->{b}", (0.0, 0.0, 0.0))
+    mo = SEG_OPEN.get(f"{a}->{b}", MID_OPEN)
+    segkey = f"{a}->{b}"
+    if segkey in SEG_ARC_LOCAL:
+        # lift expressed in gun-local axes (rotates with the rifle)
+        arc = tuple(V(arc or (0, 0, 0)) + Wm.to_3x3() @ V(SEG_ARC_LOCAL[segkey]))
+    if segkey in _TUNE.get("arc_local", {}):
+        arc = tuple(V(arc or (0, 0, 0)) + Wm.to_3x3() @ V(_TUNE["arc_local"][segkey]))
     ue = smooth(u)
 
     def att(name):
@@ -555,12 +646,12 @@ def reload_at(P, t, spec):
                 mf2 = mf
             return att_mag_at(P, None, mf2)
         if name == "mag_pouch":
-            return att_mag_at(P, None, pouch_frame(D1))
+            return att_mag_at(P, None, pouch_frame(D1, po))
         if name == "mag_seated":
             return att_mag_at(P, None, Wm)
         if name == "fresh":
             if ff is None:
-                ff2 = pouch_frame(D1)
+                ff2 = pouch_frame(D1, po)
             else:
                 ff2 = ff
             return att_mag_at(P, None, ff2)
@@ -568,6 +659,10 @@ def reload_at(P, t, spec):
             return att_bolt(P, {"Wm": Wm}, 0.0)
         if name == "bolt1":
             return att_bolt(P, {"Wm": Wm}, 1.0)
+        if name == "clear":
+            return att_clear(P, {"Wm": Wm})
+        if name == "side":
+            return att_side(P, {"Wm": Wm})
         if name == "over":
             return att_over(P, {"Wm": Wm})
         return att_guard(P, {"Wm": Wm})
@@ -577,7 +672,7 @@ def reload_at(P, t, spec):
     if a == b and arc is None:
         state = B
     else:
-        state = hs_blend(A, B, ue if a != b else 0.0, lift=arc or (0, 0, 0))
+        state = hs_blend(A, B, ue if a != b else 0.0, lift=arc or (0, 0, 0), open_mid=mo, f_lift=fl)
     # hand-on-bolt: pull state must follow the actual bolt_pull
     if spec["rack"] is not None and t >= spec["rack"]["pull"] and t < spec["rack"]["rel"] + 0.09:
         if a in ("bolt0", "bolt1") or b in ("bolt0", "bolt1"):
@@ -589,8 +684,8 @@ def reload_at(P, t, spec):
                     state = hs(state[0], state[1], state[2], CURL_OPEN, state[4])
             elif a == "bolt1" and b == "over":
                 state = hs_blend(att_bolt(P, {"Wm": Wm}, bolt_pull), att_over(P, {"Wm": Wm}), ue, lift=arc)
-    # stressed: hand tremble
-    if stress > 0:
+    # stressed: hand tremble (not on the handguard hold: it only needs to be steady there)
+    if stress > 0 and not (a == b == "guard"):
         w = state[0]
         w = w + V((0.0012 * stress * tw * smooth_noise(t, seed=seed + 21, rate=7.0),
                    0.0012 * stress * tw * smooth_noise(t, seed=seed + 22, rate=6.0),
@@ -687,7 +782,8 @@ _spec_crouch_empty = make_spec(
     t_guard=3.12, t_lower_start=3.20,
     mode="stow",
     rack=dict(start=2.20, grab=2.42, pull=2.50, full=2.64, rel=2.74, ret=3.06),
-    stress=0.15, seed=107, crouch_base=0.30, crouch_work=0.40, lean_work=18.0)
+    stress=0.15, seed=107, crouch_base=0.30, crouch_work=0.40, lean_work=18.0,
+    lift=(0.04, -0.04, 0.04), pouch_off=(0.04, 0.02, 0.06))
 
 for _name, _spec, _desc in [
     ("reload_calm_tactical", _spec_calm_tac, "Calm tactical reload: stow the old mag in the pouch, fresh mag in, no bolt rack (round chambered)."),
