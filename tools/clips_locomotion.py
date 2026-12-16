@@ -185,34 +185,33 @@ def walk_ads(P, t):
     P.reset_parts(mag_visible=True, fresh_visible=False, bolt=0.0)
     per = 1.10
     g = Gait(period=per, stride=0.95, stance_frac=0.62, lift=0.060, bob=0.014, sway=0.018,
-             lean=18.0, hip_yaw=4.0, hip_roll=2.8, crouch=0.075)
+             lean=0.0, hip_yaw=4.0, hip_roll=2.8, crouch=0.0)
     ph = (t / per) % 1.0
     w = 2 * math.pi * ph
-    # ADS body: bladed stance, smaller hips motion, upper body steady
+    b = poses.ADS_BODY
+    # The ADS upper body stays RIGID (same angles as poses.ads_body): only the stride bob moves it
+    # vertically, so the shoulder pocket keeps its exact position under the stock (no sliding).
     bob = -g.bob * math.cos(2 * w) - 0.25 * g.bob
-    swx = 0.012 * math.sin(w)
-    pyaw = g.hip_yaw * math.cos(w)
-    proll = 2.4 * math.sin(w)
-    crouch = g.crouch
-    P.body(hips_off=(swx, 0.03 + 0.10 * crouch, -crouch + bob), hips=(1.5 + 18.0 * 0.15, -18.0 + pyaw, proll),
-           spine=(18.0 * 0.2, -6.0, -proll * 0.3), spine1=(18.0 * 0.3, -7.0, -proll * 0.3),
-           spine2=(18.0 * 0.2, -4.0, 0), neck=(4.0, 8.0 - pyaw * 0.6, 0), head=(6.0, 6.0 - pyaw * 0.5, -proll * 0.25))
+    P.body(hips_off=(0.0, 0.03 + 0.10 * b["crouch"] + b["hips_dy"], -b["crouch"] + bob),
+           hips=(1.5 + b["lean"] * 0.15, b["hip_yaw"], 0.0),
+           spine=(b["lean"] * 0.2, b["sp_yaw"], 0.0),
+           spine1=(b["lean"] * 0.3, b["sp1_yaw"], 0.0),
+           spine2=(b["lean"] * 0.2, b["sp2_yaw"], 0.0),
+           neck=b["neck"], head=b["head"], clav_r=b["shoulder_r"], clav_l=b["shoulder_l"])
     feet = g.foot_positions(t)
-    for side, sgn in (("Left", 1.0), ("Right", -1.0)):
+    for side in ("Left", "Right"):
         pos, yaw, pitch, roll = feet[side]
-        # ADS stance is bladed: left foot forward, right foot turned out
+        # bladed ADS stance: left foot forward, right foot turned out
         if side == "Left":
-            pos = V((pos.x, pos.y - 0.165, pos.z))
-            yaw = -6.0
-            pole = (0.20, -1.0, 0.0)
+            pos = V((pos.x, pos.y - 0.165, pos.z)); yaw = poses.ADS_FOOT_L_YAW; pole = (0.20, -1.0, 0.0)
         else:
-            pos = V((pos.x - 0.02, pos.y + 0.155, pos.z))
-            yaw = 30.0
-            pole = (-0.26, -1.0, 0.0)
+            pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = poses.ADS_FOOT_R_YAW; pole = (-0.26, -1.0, 0.0)
         P.leg(side, pos, foot_yaw=yaw, foot_pitch=pitch, foot_roll=roll * 0.5, knee_pole=pole)
+    Wm, rs, d = poses.ads_weapon(P, sway=(0.0012 * math.sin(w + 0.5), 0, 0.001 * math.cos(2 * w)),
+                                 yaw=0.25 * math.sin(w + 0.4), pitch=0.2 * math.cos(2 * w))
+    P.grip_right(Wm)
+    P.grip_left(Wm)
     P.trigger_finger(0.0)
-    Wm, rs, d = poses.ads_pose(P, sway=(0.0025 * math.sin(w + 0.5), 0, 0.002 * math.cos(2 * w)),
-                               yaw=0.5 * math.sin(w + 0.4), pitch=0.45 * math.cos(2 * w), trigger=0.0)
 
 
 # ---------------------------------------------------------------------------------------
@@ -306,8 +305,9 @@ def run_lowready(P, t):
     _run_legs(P, t, per, stride=1.95, lift=0.25, stance=0.36)
     w = info["w"]
     # weapon held low-ready, angled across the body, rocking with the stride
-    pos = V((-0.01, -0.20, 1.12)) + V((0.010 * math.sin(w), 0, 0.018 * math.cos(2 * w)))
-    ang = (38.0 + 4.0 * math.sin(w + 0.4), -22.0 + 3.0 * math.cos(2 * w), 10.0 + 3.0 * math.sin(w + 1.0))
+    pos = V(poses.RUN_POS) + V((0.004 * math.sin(w), 0, 0.010 * math.cos(2 * w)))
+    ang = (poses.RUN_ANG[0] + 1.5 * math.sin(w + 0.4), poses.RUN_ANG[1] + 1.5 * math.cos(2 * w),
+           poses.RUN_ANG[2] + 1.5 * math.sin(w + 1.0))
     Wm = P.weapon_attached(pos, *ang, frame="Spine2")
     P.grip_right(Wm)
     P.grip_left(Wm)
@@ -323,13 +323,14 @@ def sprint(P, t):
     _run_legs(P, t, per, stride=2.25, lift=0.30, stance=0.34)
     w = info["w"]
     # Right hand keeps the rifle tucked high & diagonal across the chest
-    pos = V((0.005, -0.215, 1.165)) + V((0.012 * math.sin(w), 0, 0.022 * math.cos(2 * w)))
-    ang = (52.0 + 5.0 * math.sin(w + 0.3), -12.0 + 4.0 * math.cos(2 * w + 0.4), 24.0 + 4.0 * math.sin(w + 1.1))
+    pos = V(poses.SPRINT_POS) + V((0.004 * math.sin(w), 0, 0.015 * math.cos(2 * w)))
+    ang = (poses.SPRINT_ANG[0] + 0.3 * math.sin(w + 0.3), poses.SPRINT_ANG[1] + 0.45 * math.cos(2 * w + 0.4),
+           poses.SPRINT_ANG[2] + 2.75 * math.sin(w + 1.1))
     Wm = P.weapon_attached(pos, *ang, frame="Spine2")
     P.grip_right(Wm, curls=dict(Index=(36, 50, 30), Middle=(66, 80, 48), Ring=(68, 82, 50), Pinky=(70, 84, 52), Thumb=(22, 14, 8)))
     P.trigger_finger(0.0, extended=True)  # finger off the trigger, along the receiver
     # left arm pumps
-    _run_arm_free_swing(P, t, per, amp=1.0, elbows=92.0, side="Left", phase=0.0, hand_curl=(78, 86, 55))
+    _run_arm_free_swing(P, t, per, amp=0.80, elbows=92.0, side="Left", phase=0.0, hand_curl=(78, 86, 55))
 
 
 @clip("walk_crouch", 1.30, True, "Tactical crouch-walk holding the rifle low-ready (in place).")
@@ -343,8 +344,9 @@ def walk_crouch(P, t):
     w = info["w"]
     # extra forward torso lean typical of a crouch walk
     P.rig.set_delta("Spine1", euler_quat(pitch=10.0, yaw=0.6 * math.sin(w), roll=0.0))
-    pos = V((0.0, -0.235, 1.00)) + V((0.004 * math.sin(w), 0, 0.008 * math.cos(2 * w)))
-    ang = (46.0 + 2.6 * math.sin(w + 0.6), -12.0 + 1.8 * math.cos(2 * w), 14.0 + 2.2 * math.sin(w + 1.2))
+    pos = V(poses.CROUCHREADY_POS) + V((0.004 * math.sin(w), 0, 0.008 * math.cos(2 * w)))
+    ang = (poses.CROUCHREADY_ANG[0] + 2.6 * math.sin(w + 0.6), poses.CROUCHREADY_ANG[1] + 1.8 * math.cos(2 * w),
+           poses.CROUCHREADY_ANG[2] + 2.2 * math.sin(w + 1.2))
     Wm = P.weapon_attached(pos, *ang, frame="Spine2")
     P.grip_right(Wm)
     P.grip_left(Wm)
@@ -363,8 +365,9 @@ def idle_crouch(P, t):
     poses.plant_stand(P, foot_l=poses.CROUCH_FOOT_L, foot_r=poses.CROUCH_FOOT_R,
                       yaw_l=poses.CROUCH_FOOT_L_YAW, yaw_r=poses.CROUCH_FOOT_R_YAW,
                       pole_l=0.30, pole_r=-0.30)
-    pos = V((0.0, -0.225, 1.005)) + V((0, 0, 0.003 * br))
-    ang = (46.0 + 0.7 * loop_noise0(t, per, 31), -12.0 + 0.8 * br, 14.0 + 0.6 * loop_noise0(t, per, 33))
+    pos = V(poses.CROUCHREADY_POS) + V((0, 0, 0.003 * br))
+    ang = (poses.CROUCHREADY_ANG[0] + 0.7 * loop_noise0(t, per, 31), poses.CROUCHREADY_ANG[1] + 0.8 * br,
+           poses.CROUCHREADY_ANG[2] + 0.6 * loop_noise0(t, per, 33))
     Wm = P.weapon_attached(pos, *ang, frame="Spine2")
     P.grip_right(Wm)
     P.grip_left(Wm)
@@ -387,27 +390,31 @@ def walk_ads_crouch(P, t):
     P.rig.reset()
     P.reset_parts(mag_visible=True, fresh_visible=False, bolt=0.0)
     per = 1.30
-    g = Gait(period=per, stride=0.85, stance_frac=0.66, lift=0.05, bob=0.012, sway=0.012, lean=26.0,
-             hip_yaw=3.6, hip_roll=2.4, crouch=0.30)
+    g = Gait(period=per, stride=0.85, stance_frac=0.66, lift=0.05, bob=0.012, sway=0.012,
+             lean=0.0, hip_yaw=3.6, hip_roll=2.4, crouch=0.0)
     ph = (t / per) % 1.0
     w = 2 * math.pi * ph
+    b = poses.ADS_BODY
+    # same crouch deltas as poses.ads_body(ads_crouch=True): +0.28 crouch, +6 deg lean
+    crouch = b["crouch"] + 0.28
+    lean = b["lean"] + 6.0
     bob = -g.bob * math.cos(2 * w) - 0.25 * g.bob
-    pyaw = g.hip_yaw * math.cos(w)
-    proll = 2.0 * math.sin(w)
-    crouch = g.crouch
-    P.body(hips_off=(0.010 * math.sin(w), 0.03 + 0.10 * crouch, -crouch + bob),
-           hips=(1.5 + 26.0 * 0.15, -18.0 + pyaw, proll),
-           spine=(26.0 * 0.2, -6.0, -proll * 0.3), spine1=(26.0 * 0.3, -7.0, -proll * 0.3),
-           spine2=(26.0 * 0.2, -4.0, 0), neck=(4.0 - 8.0, 8.0 - pyaw * 0.6, 0), head=(6.0 - 6.0, 6.0 - pyaw * 0.5, -proll * 0.25))
+    P.body(hips_off=(0.0, 0.03 + 0.10 * crouch + b["hips_dy"], -crouch + bob),
+           hips=(1.5 + lean * 0.15, b["hip_yaw"], 0.0),
+           spine=(lean * 0.2, b["sp_yaw"], 0.0),
+           spine1=(lean * 0.3, b["sp1_yaw"], 0.0),
+           spine2=(lean * 0.2, b["sp2_yaw"], 0.0),
+           neck=b["neck"], head=b["head"], clav_r=b["shoulder_r"], clav_l=b["shoulder_l"])
     feet = g.foot_positions(t)
     for side in ("Left", "Right"):
         pos, yaw, pitch, roll = feet[side]
         if side == "Left":
-            pos = V((pos.x, pos.y - 0.165, pos.z)); yaw = -6.0; pole = (0.24, -1.0, 0.0)
+            pos = V((pos.x, pos.y - 0.165, pos.z)); yaw = poses.ADS_FOOT_L_YAW; pole = (0.24, -1.0, 0.0)
         else:
-            pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = 30.0; pole = (-0.30, -1.0, 0.0)
+            pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = poses.ADS_FOOT_R_YAW; pole = (-0.30, -1.0, 0.0)
         P.leg(side, pos, foot_yaw=yaw, foot_pitch=pitch, foot_roll=roll * 0.5, knee_pole=pole)
-    Wm, rs, d = poses.ads_pose(P, sway=(0.0022 * math.sin(w + 0.5), 0, 0.002 * math.cos(2 * w)),
-                               yaw=0.4 * math.sin(w + 0.4), pitch=0.4 * math.cos(2 * w), ads_crouch=True, trigger=0.0,
-                               crouch_delta=0.0)
+    Wm, rs, d = poses.ads_weapon(P, sway=(0.0012 * math.sin(w + 0.5), 0, 0.001 * math.cos(2 * w)),
+                                 yaw=0.25 * math.sin(w + 0.4), pitch=0.2 * math.cos(2 * w))
+    P.grip_right(Wm)
+    P.grip_left(Wm)
     P.trigger_finger(0.0)

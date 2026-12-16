@@ -37,8 +37,23 @@ CROUCH_FOOT_R = V((-0.210, 0.150, 0.118))
 CROUCH_FOOT_L_YAW, CROUCH_FOOT_R_YAW = -10.0, 18.0
 
 # Low-ready weapon pose (rest space, trigger reference origin + yaw/pitch/roll)
-LOWREADY_POS = V((0.000, -0.210, 1.150))
-LOWREADY_ANG = (45.0, -20.0, 15.0)
+# Low-ready weapon pose (rest space, trigger reference origin + yaw/pitch/roll), calibrated
+# against the body mesh: rifle clears the belly by ~3.6 cm, muzzle down-left in front.
+LOWREADY_POS = V((-0.0181, -0.2817, 1.2762))
+LOWREADY_ANG = (55.5, -20.0, 18.9)
+
+# Crouched low-ready hold (rest space, attached to Spine2) for the crouch clips
+# (tools/opt_hold calibration): rifle clear of the crouched thigh/torso with 1.2-1.9 cm margin
+CROUCHREADY_POS = V((-0.0093, -0.2851, 1.2796))
+CROUCHREADY_ANG = (67.7, -5.8, 30.3)
+
+# Running low-ready hold: rifle carried higher & more level so the knees/thighs clear it
+RUN_POS = V((-0.010, -0.280, 1.340))
+RUN_ANG = (60.0, -5.0, 15.0)
+
+# Sprint high-ready hold (one-handed): rifle across the chest, muzzle up-left
+SPRINT_POS = V((-0.0103, -0.2753, 1.2792))
+SPRINT_ANG = (70.1, -4.6, 4.1)
 
 # Sights: rear notch (gun-local) and front-post top; used for ADS line
 GUN_FRONT_SIGHT = V((0.0, 0.600, 0.0975))
@@ -99,27 +114,45 @@ def lowready_pose(P, sway=(0, 0, 0), bob=0.0, crouch=0.02, look_yaw=0.0, look_pi
 
 
 # ---------------------------------------------------------------------------------------
-# ADS: aim down sights (calibrated: lean 24, bladed stance, butt at shoulder)
+# ADS: aim down sights
 # ---------------------------------------------------------------------------------------
-ADS_BODY = dict(crouch=0.06, lean=24.0, hip_yaw=-18.0, neck=(4.0, 8.0, 0.0), head=(6.0, 6.0, 0.0),
-                sp_yaw=-6.0, sp1_yaw=-7.0, sp2_yaw=-4.0)
-ADS_EYE_RELIEF = 0.14
-ADS_DROP = 0.012
+# Calibrated by tools/calibrate_poses.py against the skinned meshes:
+#   * the rear sight is placed on the sight line through the right eye (Camera_ADS)
+#   * eye relief ~0.225 m (an AK's notch sits ~0.49 m ahead of the butt plate, so a proper
+#     cheek weld puts the eye ~0.22-0.30 m behind it -- the old 0.14 m shoved the stock
+#     through the chest)
+#   * bladed stance (hips turned ~46 deg) lets the support hand reach the handguard
+#   * rifle clears the torso by ~2.2 cm and the head by ~0.5 cm, zero mesh intersections
+# Calibrated on the skinned meshes (tools/calibrate_poses.py + render checks):
+#   * bladed stance (hips turned ~42 deg), right shoulder rolled forward
+#   * stock butt seated in the right shoulder pocket, cheek on the stock
+#   * rear sight on the sight line through Camera_ADS at eye relief 0.19 m
+#   * the head turns back LEFT (head yaw ~ +21.6 deg) so the face looks along the barrel
+ADS_BODY = dict(crouch=0.1085, lean=22.919, hip_yaw=-44.439, hips_dy=-0.0078,
+                neck=(4.468, 29.714, 0.0), head=(9.18, 21.333, 0.0),
+                sp_yaw=-3.4421, sp1_yaw=-3.4421, sp2_yaw=-3.4421,
+                shoulder_r=(2.2766, 7.1951, -6.5177), shoulder_l=(3.6361, -17.6543, 0.0))
+ADS_EYE_RELIEF = 0.1923
+ADS_DROP = 0.0
+ADS_X_OFF = -0.0041
+ADS_YAW, ADS_PITCH, ADS_ROLL = -0.5573, -1.1126, -2.7187
 
 
 def ads_body(P, sway=(0, 0, 0), bob=0.0, recoil_pitch=0.0, recoil_back=0.0, look_pitch=0.0, look_yaw=0.0,
-             crouch_delta=0.0, feet=None, ads_crouch=False):
+             crouch_delta=0.0, feet=None, ads_crouch=False, shoulder_extra=(0.0, 0.0, 0.0)):
     """Bladed aiming stance. sway=(x, y, crouch_delta); recoil in degrees / metres."""
     b = ADS_BODY
-    crouch = b["crouch"] + crouch_delta + (0.30 if ads_crouch else 0.0)
-    lean = b["lean"] + (12.0 if ads_crouch else 0.0)
-    P.body(hips_off=(sway[0], 0.03 + sway[1] + 0.10 * crouch, -crouch + bob),
+    crouch = b["crouch"] + crouch_delta + (0.28 if ads_crouch else 0.0)
+    lean = b["lean"] + (6.0 if ads_crouch else 0.0)
+    sr = tuple(b["shoulder_r"][i] + shoulder_extra[i] for i in range(3))
+    P.body(hips_off=(sway[0], 0.03 + 0.10 * crouch + b["hips_dy"], -crouch + bob),
            hips=(1.5 + lean * 0.15 + recoil_pitch * 0.25, b["hip_yaw"] + look_yaw * 0.1, 0),
            spine=(lean * 0.2 + recoil_pitch * 0.3, b["sp_yaw"], 0),
            spine1=(lean * 0.3 + recoil_pitch * 0.25, b["sp1_yaw"], 0),
            spine2=(lean * 0.2 + recoil_pitch * 0.25, b["sp2_yaw"], 0),
            neck=(b["neck"][0] + look_pitch * 0.4, b["neck"][1] + look_yaw * 0.45, 0),
-           head=(b["head"][0] + look_pitch * 0.6, b["head"][1] + look_yaw * 0.55, 0))
+           head=(b["head"][0] + look_pitch * 0.6, b["head"][1] + look_yaw * 0.55, 0),
+           clav_r=sr, clav_l=b["shoulder_l"])
     if feet is not None:
         plant_ads(P, *feet)
     else:
@@ -133,23 +166,51 @@ def ads_eye(P):
     return r.P["Camera_ADS"].translation.copy()
 
 
-def ads_weapon(P, sway=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, recoil_back=0.0, recoil_up=0.0,
-               eye_relief=ADS_EYE_RELIEF, drop=ADS_DROP, x_off=0.0, target=None):
-    """Anchor the rifle's rear sight at eye_relief in front of the right eye; return world matrix."""
+def ads_weapon(P, sway=(0, 0, 0), yaw=None, pitch=None, roll=None, recoil_back=0.0, recoil_up=0.0,
+               eye_relief=ADS_EYE_RELIEF, drop=ADS_DROP, x_off=None, target=None):
+    """Place the rifle for ADS; return (weapon matrix, rear-sight world point, barrel direction).
+
+    The *seated* (zero recoil) pose puts the rear sight on the sight line at `eye_relief` in
+    front of the right eye.  Any extra motion (recoil pitch / back-kick / breathing sway) pivots
+    around the stock butt (the shoulder pocket) instead of the rear sight: a real rifle butt
+    stays seated in the shoulder, and pivoting at the eye would swing the stock into the collar.
+    """
+    yaw = ADS_YAW if yaw is None else yaw
+    pitch = ADS_PITCH if pitch is None else pitch
+    roll = ADS_ROLL if roll is None else roll
+    x_off = ADS_X_OFF if x_off is None else x_off
     e = ads_eye(P) if target is None else V(target)
+    # zero-recoil seated pose (eye-anchored)
+    R0 = rig_def.weapon_rot(ADS_YAW, ADS_PITCH, ADS_ROLL)
+    d0 = V(rig_def.mat_vec(R0, (0, 1, 0)))
+    rs0 = e + d0 * eye_relief + V((x_off, 0, -drop))
+    M0 = rig_def.anchor_matrix(rig_def.GUN_REAR_SIGHT, rs0, ADS_YAW, ADS_PITCH, ADS_ROLL)
+    moved = (abs(yaw - ADS_YAW) + abs(pitch - ADS_PITCH) + abs(roll - ADS_ROLL) > 1e-9
+             or abs(recoil_back) + abs(recoil_up) + abs(sway[0]) + abs(sway[1]) + abs(sway[2]) > 1e-12)
+    if not moved:
+        P.rig.pose_pos_rot("Weapon", M0.translation, M0.to_3x3())
+        return M0, rs0, d0
     R = rig_def.weapon_rot(yaw, pitch, roll)
     d = V(rig_def.mat_vec(R, (0, 1, 0)))
-    rs_t = e + d * eye_relief + V((x_off + sway[0], sway[1] - recoil_back * d.y, -drop + sway[2] + recoil_up))
-    M = P.weapon_attached_anchor(rig_def.GUN_REAR_SIGHT, rs_t, yaw=yaw, pitch=pitch, roll=roll, frame="World")
-    return M, rs_t, d
+    butt0 = M0 @ V(rig_def.GUN_BUTT)
+    butt_t = butt0 + V((sway[0], sway[1] - recoil_back * d.y, sway[2] + recoil_up))
+    t = butt_t - V(rig_def.mat_vec(R, rig_def.GUN_BUTT))
+    M = Matrix.Identity(4)
+    for i in range(3):
+        for j in range(3):
+            M[i][j] = R[i][j]
+        M[i][3] = t[i]
+    P.rig.pose_pos_rot("Weapon", M.translation, M.to_3x3())
+    return M, M @ V(rig_def.GUN_REAR_SIGHT), d
 
 
 def ads_pose(P, sway=(0, 0, 0), bob=0.0, yaw=0.0, pitch=0.0, roll=0.0, recoil_pitch=0.0, recoil_back=0.0,
              eye_relief=ADS_EYE_RELIEF, drop=ADS_DROP, trigger=0.0, ads_crouch=False, feet=None,
-             crouch_delta=0.0, look_pitch=0.0, look_yaw=0.0, x_off=0.0, extra_l=None):
+             crouch_delta=0.0, look_pitch=0.0, look_yaw=0.0, x_off=None, extra_l=None, shoulder_extra=(0.0, 0.0, 0.0)):
     ads_body(P, sway=sway, bob=bob, recoil_pitch=recoil_pitch, recoil_back=recoil_back, look_pitch=look_pitch,
-             look_yaw=look_yaw, crouch_delta=crouch_delta, feet=feet, ads_crouch=ads_crouch)
-    Wm, rs_t, d = ads_weapon(P, yaw=yaw, pitch=pitch + recoil_pitch * 0.5, roll=roll,
+             look_yaw=look_yaw, crouch_delta=crouch_delta, feet=feet, ads_crouch=ads_crouch,
+             shoulder_extra=shoulder_extra)
+    Wm, rs_t, d = ads_weapon(P, yaw=ADS_YAW + yaw, pitch=ADS_PITCH + pitch + recoil_pitch * 0.5, roll=ADS_ROLL + roll,
                              recoil_back=recoil_back, x_off=x_off, eye_relief=eye_relief, drop=drop)
     P.grip_right(Wm)
     P.grip_left(Wm, curls=extra_l)

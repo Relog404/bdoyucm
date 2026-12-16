@@ -211,13 +211,15 @@ def fire_crouch_hip_auto(P, t):
 _LOW = dict(crouch=0.025, hip_p=1.75, spine_p=2.0, spine1_p=4.0, spine2_p=2.0,
             hip_yaw=0.0, sp_yaw=0.0, sp1_yaw=0.0, sp2_yaw=0.0,
             neck=(-3.8, 0.0, 0.0), head=(-6.2, 0.0, 0.0), hips_y=0.10 * 0.025,
+            clav_r=(0.0, 0.0, 0.0), clav_l=(0.0, 0.0, 0.0),
             fl=poses.FOOT_L.copy(), fr=poses.FOOT_R.copy(), yl=poses.FOOT_L_YAW, yr=poses.FOOT_R_YAW,
             pl=0.16, pr=-0.16)
 _b = poses.ADS_BODY
 _ADS = dict(crouch=_b["crouch"], hip_p=1.5 + _b["lean"] * 0.15, spine_p=_b["lean"] * 0.2,
             spine1_p=_b["lean"] * 0.3, spine2_p=_b["lean"] * 0.2,
             hip_yaw=_b["hip_yaw"], sp_yaw=_b["sp_yaw"], sp1_yaw=_b["sp1_yaw"], sp2_yaw=_b["sp2_yaw"],
-            neck=_b["neck"], head=_b["head"], hips_y=0.03 + 0.10 * _b["crouch"],
+            neck=_b["neck"], head=_b["head"], hips_y=0.03 + 0.10 * _b["crouch"] + _b.get("hips_dy", 0.0),
+            clav_r=_b["shoulder_r"], clav_l=_b["shoulder_l"],
             fl=poses.ADS_FOOT_L.copy(), fr=poses.ADS_FOOT_R.copy(),
             yl=poses.ADS_FOOT_L_YAW, yr=poses.ADS_FOOT_R_YAW, pl=0.20, pr=-0.26)
 
@@ -237,7 +239,7 @@ def _foot_step(A, B, u, lift=0.045):
     return p
 
 
-def _pose_blend_ads(P, u, move_l=0.0, move_r=0.0, sway=(0, 0, 0), br=0.0):
+def _pose_blend_ads(P, u, move_l=0.0, move_r=0.0, sway=(0, 0, 0), br=0.0, hips_dy=None):
     """Interpolate body between low-ready (u=0) and ADS (u=1).
 
     move_l / move_r: 0..1 progress of the foot re-plant (0 = still at low-ready position,
@@ -252,7 +254,7 @@ def _pose_blend_ads(P, u, move_l=0.0, move_r=0.0, sway=(0, 0, 0), br=0.0):
            spine=(s["spine_p"], s["sp_yaw"], 0.0),
            spine1=(s["spine1_p"], s["sp1_yaw"], 0.0),
            spine2=(s["spine2_p"], s["sp2_yaw"], 0.0),
-           neck=s["neck"], head=s["head"])
+           neck=s["neck"], head=s["head"], clav_r=s["clav_r"], clav_l=s["clav_l"])
     ml = u if move_l is None else move_l
     mr = u if move_r is None else move_r
     fl = _foot_step(_LOW["fl"], _ADS["fl"], ml)
@@ -269,10 +271,10 @@ def _pose_blend_ads(P, u, move_l=0.0, move_r=0.0, sway=(0, 0, 0), br=0.0):
 def _ads_target_weapon(P):
     """Weapon matrix for the ADS end pose (rear sight at eye relief in front of the eye)."""
     e = poses.ads_eye(P)
-    R = rig_def.weapon_rot(0.0, 0.0, 0.0)
+    R = rig_def.weapon_rot(poses.ADS_YAW, poses.ADS_PITCH, poses.ADS_ROLL)
     d = V(rig_def.mat_vec(R, (0, 1, 0)))
-    rs_t = e + d * poses.ADS_EYE_RELIEF + V((0, 0, -poses.ADS_DROP))
-    return rig_def.anchor_matrix(rig_def.GUN_REAR_SIGHT, rs_t, 0.0, 0.0, 0.0)
+    rs_t = e + d * poses.ADS_EYE_RELIEF + V((poses.ADS_X_OFF, 0, -poses.ADS_DROP))
+    return rig_def.anchor_matrix(rig_def.GUN_REAR_SIGHT, rs_t, poses.ADS_YAW, poses.ADS_PITCH, poses.ADS_ROLL)
 
 
 def _low_weapon(P):

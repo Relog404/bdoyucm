@@ -104,17 +104,23 @@ GUN_EJECTION = (0.030, 0.105, 0.060)
 GUN_MAG_BOTTOM = (0.0, 0.118, -0.165)
 
 # right-hand grip on the pistol grip: wrist position + hand basis in gun-local coords
+# (re-calibrated by tools/calibrate_grips.py: zero hand/rifle triangle intersections)
 GRIP_R = dict(
-    wrist=(0.020, -0.086, -0.058),
-    F=(0.30, 0.86, 0.42),     # wrist -> knuckles: forward/up/right
-    D=(0.92, -0.30, 0.26),    # back of the hand faces right/rear
+    wrist=(0.0405, -0.0579, -0.0447),
+    F=(0.337, 0.904, 0.262),   # wrist -> knuckles: forward/up/right
+    D=(0.901, -0.229, -0.369),  # back of the hand faces right/rear
 )
-# left-hand support grip on the handguard
+# left-hand support grip on the handguard (fingers under the handguard, thumb on the left side)
 GRIP_L = dict(
-    wrist=(-0.040, 0.212, -0.012),
-    F=(0.62, 0.72, 0.30),
-    D=(-0.74, 0.10, -0.66),
+    wrist=(-0.0534, 0.2150, -0.0360),
+    F=(-0.177, -0.928, -0.329),
+    D=(-0.944, 0.066, 0.324),
 )
+# finger curls (mcp, pip, dip degrees) that go with the grips above
+CURL_R = dict(Index=(25.8, 41.4, 23.0), Middle=(57.0, 71.8, 41.4), Ring=(60.7, 73.6, 44.2), Pinky=(62.6, 75.4, 46.0),
+              Thumb=(9.3, 6.2, 4.1))
+CURL_L = dict(Index=(32.3, 37.0, 23.1), Middle=(35.4, 40.0, 24.6), Ring=(38.5, 41.6, 26.2), Pinky=(41.6, 43.1, 27.7),
+              Thumb=(12.5, 8.0, 4.5))
 
 
 def _bone(name, head, tail, parent=None, deform=True, connect=False):
