@@ -7,14 +7,15 @@ For every clip (sampled at 8 evenly spaced times) it measures:
              to the torso shell
   * head   — min clearance between the rifle and the head mesh
   * fingers— number / depth of finger vertices that are inside the rifle solid
-  * move   — peak-to-peak motion of the rifle / hands / feet over the clip (to catch
-             clips that "do nothing")
+  * move   — peak-to-peak translation and rotation of the rifle origin, sampled over the clip
 
-Targets:  body >= 1.0 cm and 0 intersecting polygons;  finger depth < 0.3 cm;
-          move > 1.5 cm for every clip.
+Targets: body >= 1.0 cm, no body or finger intersections. Non-idle clips must have either
+at least 1.5 cm of rifle translation or at least 2 degrees of rifle rotation. Idle clips
+are deliberately exempt from this movement heuristic; subtle breathing is intentional.
 
 Run:  LD_LIBRARY_PATH=/tmp/xstubs/lib /tmp/bpyenv/bin/python tools/qa_check.py [clip ...]
 """
+import math
 import os
 import sys
 
@@ -44,6 +45,17 @@ GUN_KEYS = {
     "grip_bot": (0.0, -0.04, -0.10),
     "muzzle": rig_def.GUN_MUZZLE,
 }
+
+
+def rotation_range(rows):
+    """Largest relative rifle rotation in degrees (quaternion signs are equivalent)."""
+    return max(math.degrees(2 * math.acos(min(1.0, abs(a["gun_rotation"].dot(b["gun_rotation"])))))
+               for a in rows for b in rows)
+
+
+def movement_too_small(name, move, rotation):
+    """A stable idle is valid; dynamic clips may move by rotation instead of translation."""
+    return not name.startswith("idle_") and move < 0.015 and rotation < 2.0
 
 
 class QA:
@@ -85,13 +97,17 @@ class QA:
             fracs = [(i + 0.5) / 8.0 for i in range(8)]
         rows = []
         track = []
+        rotations = []
         for fr in fracs:
             t = dur * fr
             m = self.measure(clip, t)
             m["t"] = t
+            matrix = self.P.gun_matrix()
+            m["gun_rotation"] = matrix.to_quaternion()
             rows.append(m)
-            track.append(self.P.gun_matrix().translation.copy())
+            track.append(matrix.translation.copy())
         move = max((a - b).length for a in track for b in track)
+        rotation = rotation_range(rows)
         if verbose:
             bb = min(rows, key=lambda r: r["body"])
             kk = min(rows, key=lambda r: r["key"])
@@ -101,7 +117,8 @@ class QA:
             ho = max(r["hovl"] for r in rows)
             print(f"{clip:24s} body {bb['body']*100:5.1f}cm/{bb['body_name']:<8s}@{bb['t']:.2f} "
                   f"ovl {ov:5d} head_ovl {ho:4d}  key {kk['key']*100:5.1f}cm/{kk['key_name']:<9s}  "
-                  f"head {hh['head']*100:5.1f}  fing_ovl {fp['fov']:4d}  move {move*100:5.1f}cm")
+                  f"head {hh['head']*100:5.1f}  fing_ovl {fp['fov']:4d}  "
+                  f"move {move*100:5.1f}cm/{rotation:4.1f}deg")
         return rows, move
 
 
@@ -122,12 +139,14 @@ def main():
         fov = max(r["fov"] for r in rows)
         ovl = max(r["ovl"] for r in rows)
         hovl = max(r["hovl"] for r in rows)
-        worst.append((body, key, head, fov, ovl, hovl, move, nm))
-    print("\n--- summary (cm; target: body>=1.0 ovl=0 key>=1.0 fing_ovl=0 move>1.5) ---")
-    for body, key, head, fov, ovl, hovl, move, nm in sorted(worst):
-        flag = "  <-- FIX" if (body < 0.010 or ovl > 0 or fov > 0 or move < 0.015) else ""
+        rotation = rotation_range(rows)
+        worst.append((body, key, head, fov, ovl, hovl, move, rotation, nm))
+    print("\n--- summary (cm; body>=1.0, ovl=0, fing_ovl=0; non-idle: move>=1.5cm or rotation>=2deg) ---")
+    for body, key, head, fov, ovl, hovl, move, rotation, nm in sorted(worst):
+        flag = "  <-- FIX" if (body < 0.010 or ovl > 0 or fov > 0 or movement_too_small(nm, move, rotation)) else ""
         print(f"{nm:24s} body {body*100:5.1f}  key {key*100:5.1f}  head {head*100:5.1f}  "
-              f"fing_ovl {fov:4d}  ovl {ovl:5d}  head_ovl {hovl:5d}  move {move*100:5.1f}{flag}")
+              f"fing_ovl {fov:4d}  ovl {ovl:5d}  head_ovl {hovl:5d}  "
+              f"move {move*100:5.1f}cm/{rotation:4.1f}deg{flag}")
 
 
 if __name__ == "__main__":

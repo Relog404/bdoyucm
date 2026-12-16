@@ -56,7 +56,7 @@ def fire_times(duration, first, interval, count):
 # ADS firing
 # ---------------------------------------------------------------------------------------
 def _ads_fire_pose(P, t, shots, dur, crouch=False, climb_rate=0.35, amp=1.0, yaw_drift=10.0,
-                   lateral=0.012, trigger_len=0.07, back_kick=0.020, pitch_kick=3.2, roll_kick=1.2):
+                   lateral=0.012, trigger_len=0.07, back_kick=0.012, pitch_kick=3.2, roll_kick=1.2):
     """ADS pose with recoil for a list of shot times."""
     P.rig.reset()
     P.reset_parts(mag_visible=True, fresh_visible=False, bolt=0.0)
@@ -90,6 +90,8 @@ def _ads_fire_pose(P, t, shots, dur, crouch=False, climb_rate=0.35, amp=1.0, yaw
     climb_back *= end_fade
     trig *= end_fade
 
+    # The stock is seated against the shoulder: keep its backward travel short,
+    # while the torso and muzzle still rotate visibly to absorb the recoil.
     # body: absorb recoil (torso pitches back then recovers)
     recoil_body = (pitch_kick * 0.55) * kick + climb_pitch * 0.42
     br = loop_noise(t, 4.0, seed=77) * 0.3
