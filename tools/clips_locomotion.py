@@ -171,7 +171,8 @@ def walk_lowready(P, t):
     sway_yaw = 2.2 * math.sin(w + 0.6)
     sway_pitch = 1.6 * math.sin(2 * w + 0.3)
     sway_roll = 1.8 * math.sin(w + 1.3)
-    pos = V(poses.LOWREADY_POS) + V((0.004 * math.sin(w), 0, 0.007 * math.cos(2 * w)))
+    # Carry slightly forward during the walk to clear the torso throughout the gait.
+    pos = V(poses.LOWREADY_POS) + V((0.004 * math.sin(w), -0.015, 0.007 * math.cos(2 * w)))
     Wm = P.weapon_attached(pos, poses.LOWREADY_ANG[0] + sway_yaw, poses.LOWREADY_ANG[1] + sway_pitch,
                            poses.LOWREADY_ANG[2] + sway_roll, frame="Spine2")
     P.grip_right(Wm)
