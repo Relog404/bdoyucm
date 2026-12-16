@@ -209,7 +209,8 @@ def walk_ads(P, t):
             pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = poses.ADS_FOOT_R_YAW; pole = (-0.26, -1.0, 0.0)
         P.leg(side, pos, foot_yaw=yaw, foot_pitch=pitch, foot_roll=roll * 0.5, knee_pole=pole)
     Wm, rs, d = poses.ads_weapon(P, sway=(0.0012 * math.sin(w + 0.5), 0, 0.001 * math.cos(2 * w)),
-                                 yaw=0.25 * math.sin(w + 0.4), pitch=0.2 * math.cos(2 * w))
+                                 yaw=poses.ADS_YAW + 0.25 * math.sin(w + 0.4),
+                                 pitch=poses.ADS_PITCH + 0.2 * math.cos(2 * w))
     P.grip_right(Wm)
     P.grip_left(Wm)
     P.trigger_finger(0.0)
@@ -415,7 +416,8 @@ def walk_ads_crouch(P, t):
             pos = V((pos.x - 0.02, pos.y + 0.155, pos.z)); yaw = poses.ADS_FOOT_R_YAW; pole = (-0.30, -1.0, 0.0)
         P.leg(side, pos, foot_yaw=yaw, foot_pitch=pitch, foot_roll=roll * 0.5, knee_pole=pole)
     Wm, rs, d = poses.ads_weapon(P, sway=(0.0012 * math.sin(w + 0.5), 0, 0.001 * math.cos(2 * w)),
-                                 yaw=0.25 * math.sin(w + 0.4), pitch=0.2 * math.cos(2 * w))
+                                 yaw=poses.ADS_YAW + 0.25 * math.sin(w + 0.4),
+                                 pitch=poses.ADS_PITCH + 0.2 * math.cos(2 * w))
     P.grip_right(Wm)
     P.grip_left(Wm)
     P.trigger_finger(0.0)
