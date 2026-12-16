@@ -29,7 +29,27 @@ def _looks(keys):
 # =======================================================================================
 # inspect: roll the rifle left/right to look at the receiver, bolt and selector
 # =======================================================================================
-INSPECT_KEYS_POS = None
+INSP_HOLD_POS = V((-0.150, -0.300, 1.350))
+INSP_HOLD_ANG = (67.0, -8.0, 31.0)
+INSP_POS_OFF = (  # (time, offset from the hold position)
+    (0.36, (0.004, -0.001, -0.012)),
+    (0.55, (0.006, -0.001, -0.007)),
+    (1.05, (0.002, 0.002, 0.008)),
+    (1.55, (-0.004, -0.001, 0.003)),
+    (1.95, (-0.002, 0.002, -0.005)),
+    (2.35, (0.002, 0.002, -0.017)),
+    (2.48, (0.066, -0.051, 0.003)),   # lowering toward low-ready
+)
+INSP_ANG_OFF = (  # (time, angle delta from the hold angle)
+    (0.36, (0.0, 0.0, 35.2)),       # rolled: left side of the receiver up toward the eyes
+    (0.60, (-2.0, 2.0, 40.0)),      # held there (roll continues a little)
+    (1.08, (-12.0, 4.0, -36.8)),    # rolled the other way: bolt carrier + selector
+    (1.30, (-14.0, 6.0, -30.4)),
+    (1.58, (-2.0, 10.0, 3.2)),      # top of the receiver
+    (1.90, (4.0, 0.0, 11.2)),
+    (2.28, (10.0, -14.0, 12.8)),
+    (2.48, (-5.8, -6.0, -6.1)),     # lowering toward low-ready
+)
 
 
 def inspect(P, t):
@@ -58,25 +78,14 @@ def inspect(P, t):
     pos = Track([
         (0.0, poses.LOWREADY_POS),
         (0.06, poses.LOWREADY_POS + V((0, 0.004, -0.010))),
-        (0.36, V((0.012, -0.215, 1.225))),
-        (0.55, V((0.014, -0.215, 1.230))),
-        (1.05, V((0.010, -0.212, 1.245))),
-        (1.55, V((0.004, -0.215, 1.240))),
-        (1.95, V((0.006, -0.212, 1.232))),
-        (2.35, V((0.010, -0.212, 1.220))),
+    ] + [(k, V(INSP_HOLD_POS) + V(o)) for k, o in INSP_POS_OFF] + [
         (2.62, poses.LOWREADY_POS),
         (3.0, poses.LOWREADY_POS),
     ]).at(t)
     ang = Track([
         (0.0, poses.LOWREADY_ANG),
         (0.06, (poses.LOWREADY_ANG[0] - 2.0, poses.LOWREADY_ANG[1] - 2.0, poses.LOWREADY_ANG[2])),
-        (0.36, (18.0, 16.0, 44.0)),      # rolled: left side of the receiver up toward the eyes
-        (0.60, (16.0, 18.0, 50.0)),
-        (1.08, (6.0, 20.0, -46.0)),      # rolled the other way: bolt carrier + selector
-        (1.30, (4.0, 22.0, -38.0)),
-        (1.58, (16.0, 26.0, 4.0)),       # top of the receiver
-        (1.90, (22.0, 16.0, 14.0)),
-        (2.28, (28.0, 2.0, 16.0)),
+    ] + [(k, (INSP_HOLD_ANG[0] + d[0], INSP_HOLD_ANG[1] + d[1], INSP_HOLD_ANG[2] + d[2])) for k, d in INSP_ANG_OFF] + [
         (2.62, poses.LOWREADY_ANG),
         (3.0, poses.LOWREADY_ANG),
     ]).at(t)
@@ -98,6 +107,19 @@ def inspect(P, t):
 # =======================================================================================
 # mag_check: raise, tap the magazine twice, verify, return to low-ready
 # =======================================================================================
+MAGC_HOLD_POS = V((-0.115, -0.288, 1.358))
+MAGC_HOLD_ANG = (76.0, 5.0, 10.0)
+# palm under the magazine bottom (gun-local): direction of the hand, its "down" axis and wrist offset
+MAGC_BOT_F = (0.40, 0.50, 0.30)
+MAGC_BOT_D = (-0.30, 0.80, 0.20)
+MAGC_BOT_OFF = (0.06, 0.01, -0.02)
+# hand-travel arcs (gun-relative offsets) while it moves handguard <-> magazine bottom
+MAGC_LIFT_IN = (-0.11, 0.09, -0.10)
+MAGC_LIFT_OUT = (-0.09, 0.05, -0.08)
+MAGC_OPEN_IN = 1.0   # fingers relax mid-flight (fraction of uncurl at mid)
+MAGC_OPEN_OUT = 1.0
+
+
 def mag_check(P, t):
     r = P.rig
     r.reset()
@@ -126,14 +148,15 @@ def mag_check(P, t):
         return amp * math.exp(-dt / tau) * math.sin(2 * math.pi * dt / 0.11)
 
     tap_z = tap(0.84, 0.012) + tap(1.02, 0.010)
+    hp = V(MAGC_HOLD_POS)
     pos = Track([
         (0.0, poses.LOWREADY_POS),
         (0.06, poses.LOWREADY_POS + V((0, 0.004, -0.010))),
-        (0.25, V((0.005, -0.170, 1.235))),
-        (0.45, V((0.005, -0.165, 1.24))),
-        (0.75, V((0.004, -0.165, 1.243))),
-        (1.25, V((0.004, -0.165, 1.240))),
-        (1.42, V((0.004, -0.168, 1.228))),
+        (0.25, hp + V((0.0, -0.002, -0.003))),
+        (0.45, hp + V((0.0, 0.003, 0.002))),
+        (0.75, hp + V((-0.001, 0.003, 0.005))),
+        (1.25, hp + V((-0.001, 0.003, 0.002))),
+        (1.42, hp + V((-0.001, 0.0, -0.010))),
         (1.74, poses.LOWREADY_POS),
         (dur, poses.LOWREADY_POS),
     ]).at(t)
@@ -141,8 +164,8 @@ def mag_check(P, t):
     ang = Track([
         (0.0, poses.LOWREADY_ANG),
         (0.06, (poses.LOWREADY_ANG[0] - 2.0, poses.LOWREADY_ANG[1] - 2.0, poses.LOWREADY_ANG[2])),
-        (0.25, (64.0, 29.0, 10.0)),
-        (1.42, (64.0, 29.0, 10.0)),
+        (0.25, tuple(MAGC_HOLD_ANG)),
+        (1.42, tuple(MAGC_HOLD_ANG)),
         (1.74, poses.LOWREADY_ANG),
         (dur, poses.LOWREADY_ANG),
     ]).at(t)
@@ -151,29 +174,25 @@ def mag_check(P, t):
     P.grip_right(Wm)
 
     # left hand: handguard -> mag bottom (tap) -> handguard
-    from clips_reload import (CURL_GUARD, CURL_MAG_SLAP, POLE_GUARD, POLE_MAG, MAG_BOTTOM_LOCAL, hs, hs_blend,
-                              hs_from_frame, _apply_hand, att_guard)
+    from clips_reload import (CURL_MAG_SLAP, POLE_MAG, MAG_BOTTOM_LOCAL, hs, hs_blend, _apply_hand, att_guard)
     R = Wm.to_3x3()
-    fl = V((0.62, 0.72, 0.30)).normalized()
-    dl = V((-0.74, 0.10, -0.66)).normalized()
-    wrist_hg = V(rig_def.GRIP_L["wrist"])
-    state_hg = hs(Wm @ wrist_hg, R @ fl, R @ dl, CURL_GUARD, POLE_GUARD)
+    state_hg = att_guard(P, {"Wm": Wm})
     # palm under / behind the mag bottom, fingers flat against it
-    f_bot = V((0.55, 0.45, 0.70)).normalized()
-    d_bot = V((-0.55, 0.55, 0.62)).normalized()
-    wrist_bot = MAG_BOTTOM_LOCAL - f_bot * 0.075 + d_bot * 0.03 + V((0.0, 0.010, 0.010))
+    f_bot = V(MAGC_BOT_F).normalized()
+    d_bot = V(MAGC_BOT_D).normalized()
+    wrist_bot = MAG_BOTTOM_LOCAL - f_bot * 0.075 + d_bot * 0.03 + V(MAGC_BOT_OFF)
     state_mag = hs(Wm @ wrist_bot, R @ f_bot, R @ d_bot, CURL_MAG_SLAP, POLE_MAG)
 
     if t < 0.25:
         state = state_hg
     elif t < 0.62:
-        state = hs_blend(state_hg, state_mag, smoother((t - 0.25) / 0.37), lift=(-0.03, -0.05, 0.01))
+        state = hs_blend(state_hg, state_mag, smoother((t - 0.25) / 0.37), lift=MAGC_LIFT_IN, open_mid=MAGC_OPEN_IN)
     elif t < 1.22:
         # taps: tiny follow-through on the hand
         w = state_mag[0] + V((0, 0, tap_z))
         state = (w, state_mag[1], state_mag[2], CURL_MAG_SLAP if t > 0.78 else state_mag[3], state_mag[4])
     elif t < 1.56:
-        state = hs_blend(state_mag, state_hg, smoother((t - 1.22) / 0.34), lift=(-0.02, -0.04, 0.0))
+        state = hs_blend(state_mag, state_hg, smoother((t - 1.22) / 0.34), lift=MAGC_LIFT_OUT, open_mid=MAGC_OPEN_OUT)
     else:
         state = state_hg
     _apply_hand(P, "Left", state)
